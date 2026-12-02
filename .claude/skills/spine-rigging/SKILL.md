@@ -148,6 +148,20 @@ rydspine already handles these; keep them in mind when editing JSON by hand:
 - `mirror_animation`: `swap` for side views (walk led by the other leg), `mirror` for front views on a
   symmetric rig (wave with the other hand).
 
+## Skins
+
+Outfits, color variants and equipment share one rig; the default skin holds the originals.
+- `skin_create` makes an empty skin, or a copy with `copyFrom` (start a "red" outfit from "blue" and change only
+  what differs). `copyFrom: "default"` gives an empty skin, not a copy; the default skin cannot be removed.
+- `skin_variant` shows another image in one slot for one skin (PNG path or an imported image name). The image is
+  placed like the default attachment, so build and place the default first. Regions take the new image's size
+  at the same spot; a mesh becomes a linked mesh that reuses the original's vertices, weights and deform keys,
+  so every variant deforms the same. A mesh variant needs the original's proportions (UVs are reused): paint
+  recolors and outfits at the same aspect ratio. `placeholder` names the attachment to replace when it is
+  not the slot's setup attachment.
+- `preview` with `skin` renders that skin (the file is named `...@skin`); check each skin, not only the default.
+- `skin_remove` deletes a skin. `export` writes every skin.
+
 ## Report to the user
 
 When a rig or animation is done, report in this order, briefly:

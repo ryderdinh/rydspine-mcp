@@ -1,5 +1,7 @@
 # Notes for Claude
 
+@AGENTS.md
+
 Project rules for anyone working on rydspine with Claude Code. Personal preferences go in `CLAUDE.local.md` (not committed).
 
 - Read `CONTRIBUTING.md` for the checks to run before a change is done. The tool reference `TOOLS.md` is generated: after changing a tool's description or parameters, run `npm run docs:tools`.

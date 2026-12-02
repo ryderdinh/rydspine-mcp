@@ -326,3 +326,4 @@ Esoteric (Nate) answered on the forum: see the settled decision above. rydspine 
 - `AGENTS.md` committed; `CLAUDE.md` no longer mentions the removed `skel:examples`.
 - Checks: typecheck clean; 90/90 tests; stdio startup lists 50 tools; Spine Editor round trip 8/8 (Spine 4.3.26 on macOS).
 - Checkout moved to `~/Development/Rydlands/ai/rydspine-mcp/` (the Rydlands target); `~/Development/Personal/rydspine-mcp` is a symlink so existing MCP configs keep working. 90/90 tests pass there.
+- Local trial of the built ZIP in two agents (Claude Code 2.1.334, Codex 0.173.0): both picked up the skill without being told to, rigged the crab with mirrored sides and a 2 s idle, passed `validate` and exported. Details are in `dev-notes/AGENSI.md`. Still to do: testing through Agensi's own connector (needs the skill uploaded), plus the price, account and submission decisions (Founder).

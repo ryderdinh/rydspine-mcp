@@ -7,11 +7,11 @@ import { dirname, join } from "node:path";
 const COMMIT = "7f1ba951b62c03b5a588022c50307a1aadc47588";
 const BASE = `https://raw.githubusercontent.com/EsotericSoftware/spine-runtimes/${COMMIT}/examples/coin`;
 
-/** Folder holding coin-pro.json, coin-pro.skel, coin.atlas, coin.png, images/ and license.txt. */
+/** Folder holding coin-pro.json, coin.atlas, coin.png, images/ and license.txt. */
 export const COIN = join(homedir(), ".cache", "rydspine", "coin", COMMIT.slice(0, 12));
 
 const FILES: [string, string][] = [
-	...["coin-pro.json", "coin-pro.skel", "coin.atlas", "coin.png"].map((f): [string, string] => [`export/${f}`, f]),
+	...["coin-pro.json", "coin.atlas", "coin.png"].map((f): [string, string] => [`export/${f}`, f]),
 	...["coin-front-logo", "coin-front-shine-logo", "coin-front-shine-spineboy", "coin-front-spineboy", "coin-side-round", "coin-side-straight", "shine"].map(
 		(f): [string, string] => [`images/${f}.png`, `images/${f}.png`],
 	),

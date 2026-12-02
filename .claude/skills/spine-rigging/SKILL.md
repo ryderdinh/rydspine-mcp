@@ -11,7 +11,7 @@ stretchyman, tank, vine, sack, celestial-circus, diamond, …). Read the art fir
 
 ## Workflow
 
-1. `project_create` or `project_import` (JSON or `.skel`), then `image_import` / `psd_import`. Look at the
+1. `project_create` or `project_import` (JSON exported by the Spine Editor; binary `.skel` is not read), then `image_import` / `psd_import`. Look at the
    parts with `image_view`; read joint positions off the art in world pixels. PSD layers named `<name>[pivot]`
    (a dot, may be hidden) already make bones for the layer/group `<name>`, nested like the groups: check the
    bone list psd_import prints, then reparent with `bone_update` (e.g. arms under the body). Pivot bones have
@@ -42,7 +42,11 @@ stretchyman, tank, vine, sack, celestial-circus, diamond, …). Read the art fir
    moves that have a `radius`. Deform is for shapes bones cannot make; a mesh with deform keys cannot be rebuilt.
 7. Check after every step that matters: `validate`, `motion_check`, `preview` (look at the frames).
    `project_status` shows the rig as text. Lock approved parts with `lock_set`; undo with `history_revert`.
-8. `export` when done. With Spine available, `npm run spine:check` round-trips through the real editor.
+   Physics in previews is approximate; when the user has the Spine Editor, `validate` with `editor: true`
+   round-trips through it and has Spine render each animation, the reference for how physics really looks.
+8. `export` when done. Tell the user to open the JSON in the Spine Editor (Import Data) and export from
+   there before using it with the Spine Runtimes, which need their own Spine Essential, Professional or
+   Enterprise license (not Trial). rydspine is not affiliated with or endorsed by Esoteric Software.
 
 ## Constraint recipes
 
@@ -95,7 +99,7 @@ reverse variants; `delay` seconds per frame, e.g. 1/12; `index` to start or hold
 - Physics `wind` / `gravity` keys for gusts; `reset` at a cut or teleport; `mix` 0 to switch physics off.
 - Transform mixes fade a follow in and out; IK `mix` 0→1 hands a limb from FK to IK (pick-up, plant a foot).
 - Slider `time` scrubs its animation (expression or brightness presets).
-- A transform has mixes only for the properties it drives; others read as 0 in the runtime.
+- A transform has mixes only for the properties it drives; others read as 0.
 
 ## Events, draw order and curves
 
@@ -126,8 +130,10 @@ rydspine already handles these; keep them in mind when editing JSON by hand:
 - Key times within ~0.06 frame of a 30 fps frame are snapped by Spine; put keys on frames.
 - Spine sorts animations by name on import (natural, case-insensitive, folders last) but keeps slider
   animation references by file index; rydspine saves animations in that order so sliders stay correct.
-- Spine writes floats with 7–8 digits; the JS runtime reads JSON as doubles and `.skel` as float32, so a key
-  exactly on a frame can land on either side of it. Compare poses between frames.
+- Spine stores key times and values as float32 and writes them with 7–8 digits, so a key exactly on a frame
+  can land on either side of it. Compare poses between frames.
+- The Editor leaves out values equal to their default when it exports: a slider `time` or `mix` key of 1, a
+  transform key's `mixScaleY` of 1, `mixY` equal to `mixX`. rydspine's pose engine reads them the same way.
 
 ## Mirroring
 

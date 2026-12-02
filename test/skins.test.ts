@@ -1,6 +1,6 @@
 // Skins: swap a region image and a meshed, weighted part per outfit on one rig.
 import { join } from "node:path";
-import { MeshAttachment } from "@esotericsoftware/spine-core";
+import { type MeshData, slotVertices } from "../src/engine/index.js";
 import { beforeAll, expect, it } from "vitest";
 import { load, poseAt } from "../src/runtime.js";
 import { Workspace } from "../src/workspace.js";
@@ -45,12 +45,11 @@ it("builds outfits with region and linked-mesh variants", async () => {
 	const loaded = load(Workspace.open(p));
 	const cape = (skin: string) => {
 		loaded.skeleton.setSkin(skin);
-		loaded.skeleton.setupPoseSlots();
+		loaded.skeleton.setupSlots();
 		poseAt(loaded, "wave", 0.3);
 		const slot = loaded.skeleton.findSlot("cape")!;
-		const att = slot.appliedPose.getAttachment() as MeshAttachment;
-		const v = new Array<number>(att.worldVerticesLength);
-		att.computeWorldVertices(loaded.skeleton, slot, 0, v.length, v, 0, 2);
+		const att = slot.attachment as MeshData;
+		const v = slotVertices(loaded.skeleton, slot);
 		return { path: att.path, v };
 	};
 	const plain = cape("default");

@@ -1,20 +1,9 @@
-// Phase 0 spike: load a Spine 4.3 skeleton JSON with the official runtime and sanity-check it.
+// Phase 0 spike: load a Spine 4.3 skeleton JSON with rydspine's pose engine and sanity-check it.
 // Usage: npx tsx spike/runtime-check.ts <path/to/skeleton.json>
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import {
-	AnimationState,
-	AnimationStateData,
-	AtlasAttachmentLoader,
-	type Bone,
-	MeshAttachment,
-	MixFrom,
-	Physics,
-	RegionAttachment,
-	Skeleton,
-	SkeletonJson,
-	TextureAtlas,
-} from "@esotericsoftware/spine-core";
+import { applyAnimation, type Bone, readSkeleton, Skeleton } from "../src/engine/index.js";
+import { framePaths } from "../src/runtime.js";
 
 const FPS = 30;
 const SEAM_TOLERANCE = 0.01;
@@ -24,60 +13,52 @@ const file = resolve(process.argv[2] ?? "spike/fixtures/swing/skeleton.json");
 const errors: string[] = [];
 const info: string[] = [];
 
-// The loader needs atlas regions (for UVs) even headless; textures are never bound.
-const atlasFile = readdirSync(dirname(file)).find((f) => f.endsWith(".atlas"));
-if (!atlasFile) throw new Error(`no .atlas file next to ${file}`);
-const atlas = new TextureAtlas(readFileSync(resolve(dirname(file), atlasFile), "utf8"));
-const loader = new SkeletonJson(new AtlasAttachmentLoader(atlas));
-const data = loader.readSkeletonData(readFileSync(file, "utf8"));
+const json = JSON.parse(readFileSync(file, "utf8"));
+const data = readSkeleton(json);
 info.push(
 	`loaded: ${data.bones.length} bones, ${data.slots.length} slots, ${data.constraints.length} constraints, ` +
 		`${data.skins.length} skins, ${data.animations.length} animations`,
 );
 
 // Every region/mesh attachment must have an image on disk.
-const imagesDir = resolve(dirname(file), data.imagesPath ?? "./images/");
-for (const skin of data.skins) {
-	for (const entry of skin.getAttachments()) {
-		const att = entry.attachment;
-		if (!(att instanceof RegionAttachment || att instanceof MeshAttachment)) continue;
-		const png = resolve(imagesDir, `${att.path}.png`);
-		if (!existsSync(png)) errors.push(`missing image for ${skin.name}/${entry.placeholder}: ${png}`);
-	}
-}
+const imagesDir = resolve(dirname(file), json.skeleton?.images ?? "./images/");
+for (const skin of data.skins)
+	for (const [, atts] of skin.attachments)
+		for (const [key, att] of atts) {
+			if (att.kind !== "region" && att.kind !== "mesh") continue;
+			for (const path of framePaths(att)) {
+				const png = resolve(imagesDir, `${path}.png`);
+				if (!existsSync(png)) errors.push(`missing image for ${skin.name}/${key}: ${png}`);
+			}
+		}
 
 const skeleton = new Skeleton(data);
 const worldPositions = () =>
-	skeleton.bones.map((b: Bone) => [b.appliedPose.worldX, b.appliedPose.worldY] as const);
+	skeleton.bones.map((b: Bone) => [b.worldX, b.worldY] as const);
 
 for (const animation of data.animations) {
 	const name = animation.name;
 
 	// 1. Play with physics at FPS; every bone must stay finite.
-	skeleton.setupPose();
-	const state = new AnimationState(new AnimationStateData(data));
-	state.setAnimation(0, name, true);
+	skeleton.resetPhysics();
 	const frames = Math.max(1, Math.round(animation.duration * FPS));
 	const dt = 1 / FPS;
 	for (let i = 0; i <= frames; i++) {
-		if (i > 0) {
-			state.update(dt);
-			skeleton.update(dt);
-		}
-		state.apply(skeleton);
-		skeleton.updateWorldTransform(Physics.update);
-		for (const b of skeleton.bones) {
-			const p = b.appliedPose;
+		if (i > 0) skeleton.update(dt);
+		skeleton.setupPose();
+		applyAnimation(skeleton, animation, (i * dt) % (animation.duration || 1));
+		skeleton.updateWorldTransform(i === 0 ? "reset" : "update");
+		for (const p of skeleton.bones) {
 			if (!Number.isFinite(p.worldX) || !Number.isFinite(p.worldY))
-				errors.push(`${name}: bone ${b.data.name} not finite at frame ${i}`);
+				errors.push(`${name}: bone ${p.data.name} not finite at frame ${i}`);
 		}
 	}
 
 	// 2. Loop seam: keyed pose at t=0 must equal t=duration (physics excluded).
 	const poseAt = (t: number) => {
 		skeleton.setupPose();
-		animation.apply(skeleton, t, t, false, null, 1, MixFrom.current, false, false, false);
-		skeleton.updateWorldTransform(Physics.none);
+		applyAnimation(skeleton, animation, t);
+		skeleton.updateWorldTransform("none");
 		return worldPositions();
 	};
 	const start = poseAt(0);
@@ -95,11 +76,11 @@ const tip = skeleton.findBone("arm2");
 const target = skeleton.findBone("target");
 if (tip && target) {
 	skeleton.setupPose();
-	skeleton.updateWorldTransform(Physics.none);
-	const p = tip.appliedPose;
+	skeleton.updateWorldTransform("none");
+	const p = tip;
 	const tx = p.worldX + p.a * tip.data.length;
 	const ty = p.worldY + p.c * tip.data.length;
-	const miss = Math.hypot(tx - target.appliedPose.worldX, ty - target.appliedPose.worldY);
+	const miss = Math.hypot(tx - target.worldX, ty - target.worldY);
 	info.push(`ik: arm2 tip ${miss.toFixed(3)}px from target`);
 	if (miss > IK_TOLERANCE) errors.push(`ik: arm2 tip misses target by ${miss.toFixed(3)}px`);
 }

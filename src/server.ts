@@ -1,5 +1,5 @@
-// MCP tool surface. Every editing tool runs on a fresh copy of the project, checks the result with the
-// Spine 4.3 runtime, and only then saves it as a new version (so a rejected edit changes nothing).
+// MCP tool surface. Every editing tool runs on a fresh copy of the project, checks the result with rydspine's
+// pose engine (src/engine, no Spine Runtimes), and only then saves it as a new version (so a rejected edit changes nothing).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -30,6 +30,7 @@ import { writeDeformKeys } from "./deform.js";
 import { mirrorAnimation, mirrorBones } from "./mirror.js";
 import { importProject, syncProject } from "./importer.js";
 import { exportProject, rasterize, renderSvg } from "./preview.js";
+import { roundTrip, spineCommand } from "./spine-cli.js";
 import { importPsd } from "./psd.js";
 import { fit, gridImage, importSplit, inspect, readImage } from "./split.js";
 import {
@@ -76,7 +77,7 @@ async function run(fn: () => Promise<Result> | Result): Promise<Result> {
 	}
 }
 
-/** Applies an edit, verifies the runtime still loads the skeleton, then commits it. */
+/** Applies an edit, verifies the pose engine still loads and poses the skeleton, then commits it. */
 function edit(project: string, message: string, fn: (ws: Workspace) => string | void): Promise<Result> {
 	return run(() => {
 		const ws = Workspace.open(project);
@@ -1192,19 +1193,42 @@ export function createServer(): McpServer {
 	server.registerTool(
 		"validate",
 		{
-			description: "Check the project with the Spine 4.3 runtime: references, images, weights, NaNs, loop seams, IK reach.",
-			inputSchema: { project },
+			description:
+				"Check the project with rydspine's pose engine: references, images, weights, NaNs, loop seams, IK reach. " +
+				"editor: true also checks it with your own Spine Editor (SPINE_CLI, or Spine at its default install " +
+				"location): Spine imports the JSON and exports it again, every frame is compared, and Spine renders a " +
+				"contact sheet per animation. Physics in rydspine is approximate; the Editor is the reference.",
+			inputSchema: {
+				project,
+				editor: z.boolean().optional().describe("Also round-trip through your installed Spine Editor (slow; needs Spine)"),
+			},
 		},
-		({ project }) =>
+		({ project, editor }) =>
 			run(() => {
-				const r = validate(Workspace.open(project));
+				const ws = Workspace.open(project);
+				const r = validate(ws);
 				const lines = [
 					r.ok ? "OK" : "FAILED",
 					...r.errors.map((e) => `error: ${e}`),
 					...r.warnings.map((w) => `warning: ${w}`),
 					...r.info,
 				];
-				return { isError: !r.ok, content: [{ type: "text", text: lines.join("\n") }] };
+				let ok = r.ok;
+				if (editor && r.ok) {
+					const cmd = spineCommand();
+					if (!cmd) throw new UserError("Spine Editor not found: set SPINE_CLI to the Spine executable (e.g. /Applications/Spine.app/Contents/MacOS/Spine)");
+					const dir = join(ws.dir, "editor-check");
+					const input = exportProject(ws, join(dir, "input"));
+					const c = roundTrip(cmd, join(input.dir, `${ws.meta.name}.json`), ws.meta.name, join(dir, "spine"));
+					ok &&= c.ok;
+					lines.push(
+						`Spine Editor round trip: ${c.ok ? "OK" : "FAILED"}`,
+						...c.animations.map((a) => `  ${a.animation}: ${a.frames} frames, max difference ${a.worst.toFixed(4)}${a.where ? ` (${a.where})` : ""}`),
+						...c.problems.map((p) => `  ! ${p}`),
+						...c.sheets.map((s) => `  rendered by Spine: ${s}`),
+					);
+				}
+				return { isError: !ok, content: [{ type: "text", text: lines.join("\n") }] };
 			}),
 	);
 
@@ -1213,7 +1237,7 @@ export function createServer(): McpServer {
 		{
 			description:
 				"Render frames of an animation (or the setup pose) side by side with bones overlaid, as an image. " +
-				"Frames are played with physics, as the runtime would.",
+				"Frames are played with physics (approximate; validate with editor: true renders with Spine itself).",
 			inputSchema: {
 				project,
 				animation: z.string().optional(),
@@ -1247,8 +1271,9 @@ export function createServer(): McpServer {
 		"export",
 		{
 			description:
-				"Export skeleton JSON, atlas and PNG for Spine 4.3 runtimes, plus an HTML player page. " +
-				"Spine Editor users can open the JSON with File > Import Data to get a .spine project.",
+				"Export skeleton JSON, atlas and PNG in the Spine 4.3 format, plus an HTML page that plays it with " +
+				"rydspine's own player. Open the JSON in the Spine Editor (File > Import Data) and export from there " +
+				"before using it with the Spine Runtimes, which need a Spine Essential, Professional or Enterprise license.",
 			inputSchema: { project, outDir: z.string().optional().describe("Default: <project>/export") },
 		},
 		({ project, outDir }) =>
@@ -1266,7 +1291,7 @@ export function createServer(): McpServer {
 		"ui_open",
 		{
 			description:
-				"Start rydspine studio, a local web page that plays every project's animations with the Spine player and " +
+				"Start rydspine studio, a local web page that plays every project's animations with rydspine's player and " +
 				"shows rigs, checks, versions and frame previews. Returns the URL to open in a browser.",
 			inputSchema: { port: z.number().int().min(1024).max(65535).optional() },
 		},

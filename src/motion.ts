@@ -220,11 +220,9 @@ export interface ConstraintKey {
 /** The constraint's setup values, which keys fall back to for channels they leave out. */
 function setupValues(ws: Workspace, name: string, type: string, property: ConstraintProperty): Record<string, number | boolean> {
 	if (!name) return {};
-	const data = load(ws).data.constraints.find((c) => c.name === name) as unknown as { setupPose: Record<string, number | boolean> };
-	const p = data.setupPose;
+	const p = load(ws).data.constraints.find((c) => c.name === name) as unknown as Record<string, number | boolean>;
 	if (type === "ik") return { mix: p.mix, softness: p.softness, bendPositive: (p.bendDirection as number) > 0, compress: p.compress, stretch: p.stretch };
 	if (property === "mix" && (type === "transform" || type === "path")) return p;
-	if (property === "mass") return { value: 1 / (p.massInverse as number) };
 	return { value: p[property] as number };
 }
 

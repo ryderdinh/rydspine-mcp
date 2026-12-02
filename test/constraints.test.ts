@@ -1,5 +1,4 @@
 // Path and slider constraints through the MCP tools, checked with the Spine runtime.
-import { Physics } from "@esotericsoftware/spine-core";
 import { expect, it } from "vitest";
 import { pathLengths } from "../src/rig.js";
 import { boneByName, load, poseAt } from "../src/runtime.js";
@@ -27,12 +26,12 @@ it("lays a chain along a path made from world points and slides it", async () =>
 
 	const { skeleton } = load(ws);
 	skeleton.setupPose();
-	skeleton.updateWorldTransform(Physics.none);
-	const first = boneByName(skeleton, "seg1").appliedPose;
+	skeleton.updateWorldTransform("none");
+	const first = boneByName(skeleton, "seg1");
 	expect(first.worldX).toBeCloseTo(0, 3);
 	expect(first.worldY).toBeCloseTo(0, 3);
 	// Bones bend up to follow the arch instead of staying on the straight line.
-	expect(boneByName(skeleton, "seg2").appliedPose.worldY).toBeGreaterThan(40);
+	expect(boneByName(skeleton, "seg2").worldY).toBeGreaterThan(40);
 
 	await h.ok("anim_create", { project: "rope", name: "slide", loop: false });
 	const slide = Workspace.open("rope");
@@ -40,7 +39,7 @@ it("lays a chain along a path made from world points and slides it", async () =>
 	slide.commit("slide along the path");
 	const later = load(Workspace.open("rope"));
 	poseAt(later, "slide", 1);
-	expect(boneByName(later.skeleton, "seg1").appliedPose.worldX).toBeGreaterThan(100);
+	expect(boneByName(later.skeleton, "seg1").worldX).toBeGreaterThan(100);
 
 	const bad = await h.call("constraint_add", { project: "rope", constraint: { type: "path", name: "other", bones: ["seg1"], slot: "nope" } });
 	expect(bad.isError).toBe(true);
@@ -64,8 +63,8 @@ it("drives an animation from a control bone with a slider", async () => {
 	await h.ok("bone_update", { project: "dial", name: "knob", rotation: 180 });
 	const { skeleton } = load(Workspace.open("dial"));
 	skeleton.setupPose();
-	skeleton.updateWorldTransform(Physics.none);
-	expect(boneByName(skeleton, "needle").appliedPose.getWorldRotationX()).toBeCloseTo(-45, 1);
+	skeleton.updateWorldTransform("none");
+	expect(boneByName(skeleton, "needle").worldRotationX).toBeCloseTo(-45, 1);
 
 	const blocked = await h.call("anim_remove", { project: "dial", name: "sweep" });
 	expect(blocked.text).toMatch(/played by slider dial/);

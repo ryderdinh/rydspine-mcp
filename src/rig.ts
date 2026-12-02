@@ -1,6 +1,6 @@
 // Rig editing: bones, slots, attachments, meshes and constraints.
 import { basename, join } from "node:path";
-import { type BonePose, MeshAttachment, RegionAttachment, Vector2 } from "@esotericsoftware/spine-core";
+import { type Bone, pt, regionVertices, worldVertices } from "./engine/index.js";
 import { imageSize, readPng } from "./atlas.js";
 import { type ContourOptions, contourMesh } from "./contour.js";
 import { remapDrawOrders } from "./draworder.js";
@@ -41,35 +41,35 @@ function descendants(ws: Workspace, name: string): Set<string> {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-// BonePose.worldToLocalRotation converts for the bone itself; these convert for things parented to it.
-function rotationInto(frame: BonePose, worldRotation: number): number {
+// Bone.worldToLocalRotation converts for the bone itself; these convert for things parented to it.
+function rotationInto(frame: Bone, worldRotation: number): number {
 	const r = (worldRotation * Math.PI) / 180;
 	const sin = Math.sin(r);
 	const cos = Math.cos(r);
 	return (Math.atan2(frame.a * sin - frame.c * cos, frame.d * cos - frame.b * sin) * 180) / Math.PI;
 }
 
-function rotationOutOf(frame: BonePose, localRotation: number): number {
+function rotationOutOf(frame: Bone, localRotation: number): number {
 	const r = (localRotation * Math.PI) / 180;
 	const sin = Math.sin(r);
 	const cos = Math.cos(r);
 	return (Math.atan2(cos * frame.c + sin * frame.d, cos * frame.a + sin * frame.b) * 180) / Math.PI;
 }
 
-function toLocal(parent: BonePose, x: number, y: number, rotation: number) {
-	const p = parent.worldToLocal(new Vector2(x, y));
+function toLocal(parent: Bone, x: number, y: number, rotation: number) {
+	const p = parent.worldToLocal(pt(x, y));
 	return { x: round(p.x), y: round(p.y), rotation: round(rotationInto(parent, rotation)) };
 }
 
-function toWorld(parent: BonePose, x: number, y: number, rotation: number) {
-	const p = parent.localToWorld(new Vector2(x, y));
+function toWorld(parent: Bone, x: number, y: number, rotation: number) {
+	const p = parent.localToWorld(pt(x, y));
 	return { x: p.x, y: p.y, rotation: rotationOutOf(parent, rotation) };
 }
 
 /** Current world transform (setup pose) of a bone's origin, plus its world rotation. */
 function boneWorld(ws: Workspace, name: string) {
-	const pose = boneByName(load(ws).skeleton, name).appliedPose;
-	return { x: pose.worldX, y: pose.worldY, rotation: pose.getWorldRotationX() };
+	const pose = boneByName(load(ws).skeleton, name);
+	return { x: pose.worldX, y: pose.worldY, rotation: pose.worldRotationX };
 }
 
 export interface BoneSpec {
@@ -92,7 +92,7 @@ export function addBone(ws: Workspace, spec: BoneSpec): BoneJson {
 	findBone(ws, parent);
 	let { x = 0, y = 0, rotation = 0 } = spec;
 	if (spec.space === "world") {
-		const parentPose = boneByName(load(ws).skeleton, parent).appliedPose;
+		const parentPose = boneByName(load(ws).skeleton, parent);
 		({ x, y, rotation } = toLocal(parentPose, x, y, rotation));
 	}
 	const bone: BoneJson = { name: spec.name, parent };
@@ -130,14 +130,14 @@ export function updateBone(ws: Workspace, u: BoneUpdate): BoneJson {
 		const world = boneWorld(ws, bone.name);
 		bone.parent = u.parent;
 		reorderBones(ws);
-		const parentPose = boneByName(load(ws).skeleton, u.parent).appliedPose;
+		const parentPose = boneByName(load(ws).skeleton, u.parent);
 		Object.assign(bone, toLocal(parentPose, world.x, world.y, world.rotation));
 	}
 
 	if (u.x !== undefined || u.y !== undefined || u.rotation !== undefined) {
 		if (u.space === "world") {
 			const current = boneWorld(ws, bone.name);
-			const parentPose = boneByName(load(ws).skeleton, bone.parent ?? "root").appliedPose;
+			const parentPose = boneByName(load(ws).skeleton, bone.parent ?? "root");
 			Object.assign(
 				bone,
 				toLocal(parentPose, u.x ?? current.x, u.y ?? current.y, u.rotation ?? current.rotation),
@@ -160,11 +160,11 @@ export function updateBone(ws: Workspace, u: BoneUpdate): BoneJson {
 
 /** Records what hangs off a bone; the returned function puts it back in place after the bone has changed. */
 function compensated(ws: Workspace, name: string): () => void {
-	const before = boneByName(load(ws).skeleton, name).appliedPose;
+	const before = boneByName(load(ws).skeleton, name);
 	const children = ws.doc.bones.filter((b) => b.parent === name).map((b) => ({ bone: b, world: boneWorld(ws, b.name) }));
 	const slots = ws.doc.slots.filter((s) => s.bone === name).map((s) => s.name);
 	return () => {
-		const after = boneByName(load(ws).skeleton, name).appliedPose;
+		const after = boneByName(load(ws).skeleton, name);
 		for (const slot of slots) moveAttachments(ws, slot, before, after);
 		for (const { bone, world } of children) Object.assign(bone, toLocal(after, world.x, world.y, world.rotation));
 	};
@@ -251,7 +251,7 @@ export function addPart(ws: Workspace, part: Part): { slot: string; width: numbe
 	if (ws.doc.slots.some((s) => s.name === name)) throw new UserError(`slot "${name}" already exists`);
 	const { width, height } = imageSize(ws.imagePath(name));
 	const bone = part.bone ?? "root";
-	const parentPose = boneByName(load(ws).skeleton, bone).appliedPose;
+	const parentPose = boneByName(load(ws).skeleton, bone);
 	const local = toLocal(parentPose, part.x ?? 0, part.y ?? 0, 0);
 	const region: RegionJson = { width, height };
 	if (local.x) region.x = local.x;
@@ -300,7 +300,7 @@ export function importSequence(ws: Workspace, spec: SequenceSpec): { slot: strin
 		: [];
 	spec.images.forEach((path, i) => ws.addImage(path, `${base}${String(i + 1).padStart(digits, "0")}`));
 	const bone = existing?.bone ?? spec.bone ?? "root";
-	const parentPose = boneByName(load(ws).skeleton, bone).appliedPose;
+	const parentPose = boneByName(load(ws).skeleton, bone);
 	const local = toLocal(parentPose, spec.x ?? 0, spec.y ?? 0, 0);
 	const region: RegionJson = { path: base, width, height, sequence: { count, start: 1, digits, ...(setup ? { setup } : {}) } };
 	if (local.x) region.x = local.x;
@@ -338,12 +338,11 @@ function outlineOf(ws: Workspace, slotName: string, padding: number): { points: 
 	const slotJson = findSlot(ws, slotName);
 	const skeleton = load(ws).skeleton;
 	const slot = skeleton.findSlot(slotName)!;
-	const att = slot.appliedPose.getAttachment();
-	if (att instanceof RegionAttachment) {
-		const png = readPng(ws.imagePath(shownPath(att, slot.appliedPose)));
+	const att = slot.attachment;
+	if (att?.kind === "region") {
+		const png = readPng(ws.imagePath(shownPath(att, slot)));
 		const m = contourMesh(png, { padding, detail: Math.max(1, Math.max(png.width, png.height) / 25) });
-		const v = new Array<number>(8);
-		att.computeWorldVertices(slot, att.getOffsets(slot.appliedPose), v, 0, 2);
+		const v = regionVertices(slot, att);
 		const [blx, bly, ulx, uly, urx, ury] = v;
 		const points = m.points.slice(0, m.hull).map(([px, py]) => {
 			const u = px / png.width;
@@ -352,11 +351,11 @@ function outlineOf(ws: Workspace, slotName: string, padding: number): { points: 
 		});
 		return { points, warnings: m.warnings };
 	}
-	if (att instanceof MeshAttachment) {
-		const n = att.worldVerticesLength;
+	if (att?.kind === "mesh") {
+		const n = att.worldLength;
 		const v = new Array<number>(n);
-		att.computeWorldVertices(skeleton, slot, 0, n, v, 0, 2);
-		const hull = att.hullLength / 2;
+		worldVertices(skeleton, slot, att, 0, n, v, 0);
+		const hull = att.hull;
 		const points = Array.from({ length: hull }, (_, i) => ({ x: v[i * 2], y: v[i * 2 + 1] }));
 		const warnings = att.bones ? [`"${slotName}" is a weighted mesh; the shape is traced in the setup pose and follows only its own bone`] : [];
 		if (padding) {
@@ -382,7 +381,7 @@ export function addShape(ws: Workspace, spec: ShapeSpec): { slot: string; vertic
 	if (ws.doc.slots.some((s) => s.name === spec.name)) throw new UserError(`slot "${spec.name}" already exists`);
 	const bone = spec.bone ?? (spec.around ? findSlot(ws, spec.around).bone : "root");
 	findBone(ws, bone);
-	const frame = boneByName(load(ws).skeleton, bone).appliedPose;
+	const frame = boneByName(load(ws).skeleton, bone);
 	const slot: SlotJson = { name: spec.name, bone, attachment: spec.name };
 	let att: AttachmentJson;
 	let warnings: string[] = [];
@@ -404,7 +403,7 @@ export function addShape(ws: Workspace, spec: ShapeSpec): { slot: string; vertic
 		else if (spec.padding !== undefined) throw new UserError("padding applies to around only");
 		if (points.length < 3) throw new UserError(`a ${spec.type} needs at least 3 points`);
 		const vertices = points.flatMap((p) => {
-			const q = frame.worldToLocal(new Vector2(p.x, p.y));
+			const q = frame.worldToLocal(pt(p.x, p.y));
 			return [round(q.x), round(q.y)];
 		});
 		count = points.length;
@@ -446,7 +445,7 @@ export function updateSlot(ws: Workspace, u: SlotUpdate): SlotJson {
 		findBone(ws, u.bone);
 		if (u.keepWorld !== false) {
 			const skeleton = load(ws).skeleton;
-			moveAttachments(ws, slot.name, boneByName(skeleton, slot.bone).appliedPose, boneByName(skeleton, u.bone).appliedPose);
+			moveAttachments(ws, slot.name, boneByName(skeleton, slot.bone), boneByName(skeleton, u.bone));
 		}
 		slot.bone = u.bone;
 	}
@@ -468,7 +467,7 @@ export function updateSlot(ws: Workspace, u: SlotUpdate): SlotJson {
 }
 
 /** Re-expresses a slot's regions and unweighted meshes from one bone frame in another, keeping them in place. */
-function moveAttachments(ws: Workspace, slot: string, from: BonePose, to: BonePose): void {
+function moveAttachments(ws: Workspace, slot: string, from: Bone, to: Bone): void {
 	for (const skin of ws.doc.skins) {
 		for (const att of Object.values(skin.attachments[slot] ?? {})) {
 			if (att.type === undefined || att.type === "region") {
@@ -478,7 +477,7 @@ function moveAttachments(ws: Workspace, slot: string, from: BonePose, to: BonePo
 			} else if (att.type === "mesh" && !isWeighted(att as MeshJson)) {
 				const m = att as MeshJson;
 				for (let i = 0; i < m.vertices.length; i += 2) {
-					const p = to.worldToLocal(from.localToWorld(new Vector2(m.vertices[i], m.vertices[i + 1])));
+					const p = to.worldToLocal(from.localToWorld(pt(m.vertices[i], m.vertices[i + 1])));
 					m.vertices[i] = round(p.x);
 					m.vertices[i + 1] = round(p.y);
 				}
@@ -512,7 +511,7 @@ export function updateAttachment(ws: Workspace, u: AttachmentUpdate): RegionJson
 		throw new UserError(`attachment "${name}" is a ${att.type}; only regions can be moved this way`);
 	const r = att as RegionJson;
 	if (u.space === "world") {
-		const pose = boneByName(load(ws).skeleton, slot.bone).appliedPose;
+		const pose = boneByName(load(ws).skeleton, slot.bone);
 		const w = toWorld(pose, r.x ?? 0, r.y ?? 0, r.rotation ?? 0);
 		Object.assign(r, toLocal(pose, u.x ?? w.x, u.y ?? w.y, u.rotation ?? w.rotation));
 	} else {
@@ -596,16 +595,16 @@ function regionOfMesh(ws: Workspace, slot: SlotJson, name: string, mesh: MeshJso
 	if (mesh.vertices.length === mesh.uvs.length) for (let i = 0; i < n; i++) local.push([mesh.vertices[i * 2], mesh.vertices[i * 2 + 1]]);
 	else {
 		const skeleton = load(ws).skeleton;
-		const slotPose = boneByName(skeleton, slot.bone).appliedPose;
+		const slotPose = boneByName(skeleton, slot.bone);
 		for (let i = 0, v = mesh.vertices; i < v.length; ) {
 			let x = 0;
 			let y = 0;
 			for (let count = v[i++]; count > 0; count--, i += 4) {
-				const w = skeleton.bones[v[i]].appliedPose.localToWorld(new Vector2(v[i + 1], v[i + 2]));
+				const w = skeleton.bones[v[i]].localToWorld(pt(v[i + 1], v[i + 2]));
 				x += w.x * v[i + 3];
 				y += w.y * v[i + 3];
 			}
-			const p = slotPose.worldToLocal(new Vector2(x, y));
+			const p = slotPose.worldToLocal(pt(x, y));
 			local.push([p.x, p.y]);
 		}
 	}
@@ -673,7 +672,7 @@ function gridMesh(cols: number, rows: number) {
 
 interface Influence {
 	index: number;
-	pose: BonePose;
+	pose: Bone;
 	weight: number;
 }
 
@@ -682,7 +681,7 @@ function influences(ws: Workspace, boneNames: string[], maxInfluences: number, s
 	const skeleton = load(ws).skeleton;
 	const bones = boneNames.map((n) => {
 		const bone = boneByName(skeleton, n);
-		const p = bone.appliedPose;
+		const p = bone;
 		const len = bone.data.length || 1;
 		return { index: bone.data.index, pose: p, ax: p.worldX, ay: p.worldY, bx: p.worldX + p.a * len, by: p.worldY + p.c * len };
 	});
@@ -713,18 +712,18 @@ function influences(ws: Workspace, boneNames: string[], maxInfluences: number, s
 function weighted(x: number, y: number, kept: Influence[]): number[] {
 	const out = [kept.length];
 	for (const { index, pose, weight } of kept) {
-		const p = pose.worldToLocal(new Vector2(x, y));
+		const p = pose.worldToLocal(pt(x, y));
 		out.push(index, round(p.x), round(p.y), weight);
 	}
 	return out;
 }
 
 function weigh(ws: Workspace, slotBone: string, local: number[], boneNames: string[], maxInfluences: number, smooth: number): number[] {
-	const slotPose = boneByName(load(ws).skeleton, slotBone).appliedPose;
+	const slotPose = boneByName(load(ws).skeleton, slotBone);
 	const of = influences(ws, boneNames, maxInfluences, smooth);
 	const out: number[] = [];
 	for (let i = 0; i < local.length; i += 2) {
-		const w = slotPose.localToWorld(new Vector2(local[i], local[i + 1]));
+		const w = slotPose.localToWorld(pt(local[i], local[i + 1]));
 		out.push(...weighted(w.x, w.y, of(w.x, w.y)));
 	}
 	return out;
@@ -763,7 +762,7 @@ function pathThrough(
 	closed: boolean,
 	weights?: { bones: string[]; maxInfluences: number },
 ): { vertices: number[]; lengths: number[] } {
-	const frame = boneByName(load(ws).skeleton, bone).appliedPose;
+	const frame = boneByName(load(ws).skeleton, bone);
 	const n = points.length;
 	const at = (i: number) => points[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
 	const world: number[] = [];
@@ -787,7 +786,7 @@ function pathThrough(
 	}
 	const local: number[] = [];
 	for (let i = 0; i < world.length; i += 2) {
-		const q = frame.worldToLocal(new Vector2(world[i], world[i + 1]));
+		const q = frame.worldToLocal(pt(world[i], world[i + 1]));
 		local.push(round(q.x), round(q.y));
 	}
 	return { vertices: local, lengths: pathLengths(local) };

@@ -10,7 +10,7 @@ Update this file after each piece of work. Detailed plan: `PLAN.md`. Requirement
 |---|---|---|
 | 0. Spike & decisions | ✅ Done (except the Spine CLI) | The 4.3 runtime runs headless. The Spine CLI was dropped from v1 because Spine cannot be installed on the user's machine |
 | 1. Core | ✅ First version done | MCP server, workspace, version history, validate, export |
-| 2. Input | ✅ First version done | PNG sets, PSD (layer → part, `[pivot]` layer → bone), existing Spine 4.3 projects as JSON or binary `.skel`, flat pictures (`image_split`: separate islands automatically or cut by polygon, simple painting-in of hidden areas) |
+| 2. Input | ✅ First version done | PNG sets, PSD (layer → part, `[pivot]` layer → bone), existing Spine 4.3 projects as JSON (binary `.skel` dropped on 2026-12-02), flat pictures (`image_split`: separate islands automatically or cut by polygon, simple painting-in of hidden areas) |
 | 3. Rig | ✅ First version done | Bones, slots, meshes following the image outline or a grid + auto weights, IK/transform/physics, rig templates (chain/wing, hinge, wheel, IK limb, biped, quadruped), skins (outfits, variants) |
 | 4. Animation | ✅ First version done | oscillate (with follow-through), tween (with anticipation), bounce, walk/run cycles, hand keys, slot keys (alpha, color, image swap) |
 | 5. Checks & preview | ✅ First version done | validate (including folded, squashed and stretched meshes), foot-slide check, multi-frame preview, HTML player, **rydspine studio** interface |
@@ -21,7 +21,8 @@ Update this file after each piece of work. Detailed plan: `PLAN.md`. Requirement
 
 - Spine Professional; the user has Spine on their machine. The MCP exports JSON, atlas, PNG and an HTML player. Anyone with Spine uses File → Import Data to get a `.spine` file.
 - The user's Spine Editor version: **4.3.26** (the sample coin file was exported with 4.3.75-beta). Newly created JSON records 4.3.26 so Spine does not warn about a version mismatch; change it with the `RYDSPINE_SPINE_VERSION` variable. The npm runtime 4.3.13 reads both.
-- Stack: TypeScript/Node, `@modelcontextprotocol/sdk`, `@esotericsoftware/spine-core` and `spine-player` 4.3.13.
+- Stack: TypeScript/Node, `@modelcontextprotocol/sdk`, rydspine's own pose engine (`src/engine`) and web player (`src/web`, bundled with esbuild). Until 2026-12-02 rydspine used `@esotericsoftware/spine-core` and `spine-player` 4.3.13.
+- **No Spine Runtimes in rydspine** (Esoteric's ruling, https://esotericsoftware.com/forum/d/30895): a tool that replaces the Editor for making or editing skeletons must not contain them, whether free or paid; a tool that only reads and writes JSON is not bound by Esoteric's licenses. Allowed: our own renderer, the user's own Spine CLI, importing into the Editor. Users must be told that using the data with the Runtimes needs Spine Essential/Professional (within the revenue limit) or Enterprise, not Trial; that Esoteric supports only Editor-exported data; and that rydspine is not affiliated with or endorsed by Esoteric. Never copy or translate Runtimes source.
 - Security: no license is stored; assets and workspaces stay out of git (`.gitignore`).
 
 ## Waiting on the user
@@ -279,6 +280,21 @@ Update this file after each piece of work. Detailed plan: `PLAN.md`. Requirement
 - Tests: 60/60 passing.
 
 - README rewritten for GitHub: badges, link row, Features, Quick start, How it works, Verification, Configuration, Status. At the top, an animated showcase (`.github/readme/showcase.gif`, 1.2 MB): hero, dragon, chest and crab from the acceptance assets, rendered by `npm run acceptance && npm run showcase` (`scripts/showcase.ts`, needs ffmpeg).
+
+### 2026-12-02 — license compliance: no Spine Runtimes
+
+Esoteric (Nate) answered on the forum: see the settled decision above. rydspine now ships no Esoteric code.
+- **Pose engine** `src/engine` (data, skeleton, animation), written for rydspine without the Runtimes source: bones and inherit modes, IK (one and two bones, softness, stretch, compress, uniform), transform with 4.3 property mappings, path (all spacing and rotate modes, constant speed), physics, slider, skins, every timeline (bezier curves, float32 key times like Spine), meshes and weights, linked meshes, sequences, clipping, events. Every module that used spine-core uses it (`runtime`, `rig`, `mirror`, `deform`, `motion`, `preview`, `importer`, `ui`).
+- **Golden tests** `test/golden.test.ts`: poses (every bone matrix, slot colour, attachment, vertex, draw order) recorded once from spine-core 4.3.13, before it was removed, for the 8 acceptance assets (copies of their JSON in `test/golden/skeletons`) and `test/fixtures/features/features.json` (written by the Spine Editor). All match within 0.05 px; lantern physics within 2.5 px. The recording script is gone with spine-core; new reference cases come from the Spine Editor (`validate` with `editor: true`, `npm run spine:check`).
+  - On Esoteric's 42 examples (golden data in `~/.cache/rydspine/golden/examples`, never committed; compare with `npx tsx acceptance/golden.ts <dir> <json…>`): 252 of 253 animations without physics match (vine `grow` frame 0 differs: a zero-scale bone with undefined direction). Physics: 9 of 24 match exactly, 15 drift (Spine's step timing is not reproduced; the model is the same). Documented as approximate.
+  - The fixture found real bugs, fixed: transform property mappings, a linked mesh whose parent sits in another slot (and its sequence frames), slider world rotation past 180°, transform key `mixScaleY` default 1, slider key value default 1, event volume/balance only with audio.
+- **Web player** `src/web/player.ts` (canvas: regions, meshes, sequences, clipping, alpha, blend modes; no tint) bundled by `src/player.ts` with esbuild; used by `export` (HTML with images as data URIs) and the studio (no CDN). Checked in Chromium on all 8 assets.
+- **`.skel` import removed** (the binary format has no public spec and the reader was built on spine-core): `project_import` rejects it with a clear message; `src/skel.ts`, `skel:examples`, `skel-fixture.ts`, `features.skel` and `test/skel.test.ts` are gone.
+- **Spine CLI** `src/spine-cli.ts`: `validate` with `editor: true` round-trips through the user's own Spine (`SPINE_CLI` or the default install) and has Spine render contact sheets. Never downloads or activates Spine; the Linux launcher download stays in `acceptance/spine-check.ts` for maintainers/CI. Tried on this Mac with Spine 4.3: all 8 assets round-trip with no difference.
+- `acceptance/compare.ts` moved to `src/compare.ts` on the engine; `spine-check`, `real-art`, `spike/runtime-check`, `showcase` ported. `@esotericsoftware/*` removed from `package.json` and the lockfile; `esbuild` added.
+- Docs: README Licensing section (license tiers, Trial does not count, import into the Editor, not affiliated), CHANGELOG with migration notes, CONTRIBUTING, REFERENCES (format docs; do not read Runtimes source), SECURITY, skill, TOOLS.md.
+- Checks: typecheck clean; 83/83 tests; acceptance 8/8; Spine Editor round trip 8/8.
+- `CLAUDE.md` still mentions `npm run skel:examples`: that file holds the Founder's uncommitted edits, so it was left for the Founder to update.
 
 ## Next steps
 

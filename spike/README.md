@@ -1,11 +1,11 @@
 # Phase 0 — Spike
 
-Goal: prove that the **skeleton JSON → `.spine` → export → 4.3 runtime** loop works before writing the core.
+Goal: prove that the **skeleton JSON → `.spine` → export → 4.3 runtime** loop works before writing the core. (Phase 0 used the official runtime; rydspine now ships no Spine Runtimes, so the check runs on its own engine.)
 
 ## Contents
 
 - `fixtures/swing/`: a hand-written sample skeleton in the 4.3 JSON format. 7 bones, 4 slots, a region and a weighted mesh, an IK constraint, a physics constraint, 2 animations (`sway`, looping with bezier curves; `reach`, moving the IK target), plus images and an atlas.
-- `runtime-check.ts`: loads the skeleton with `@esotericsoftware/spine-core` 4.3.13 and checks that:
+- `runtime-check.ts`: loads the skeleton with rydspine's own pose engine (`src/engine`) and checks that:
   - every attachment has an image;
   - every bone stays finite while animations with physics play;
   - the loop seam does not pop;

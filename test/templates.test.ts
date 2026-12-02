@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 
 const world = (project: string, bone: string) => {
-	const p = load(Workspace.open(project)).skeleton.findBone(bone)!.appliedPose;
+	const p = load(Workspace.open(project)).skeleton.findBone(bone)!;
 	return { x: p.worldX, y: p.worldY };
 };
 
@@ -84,7 +84,7 @@ describe("rig_template", () => {
 		await h.ok("anim_tween", { project: p, animation: "crouch", bones: ["hips"], property: "translatey", to: -25, duration: 0.5 });
 		const loaded = load(Workspace.open(p));
 		poseAt(loaded, "crouch", 0.5);
-		const knee = loaded.skeleton.findBone("left-leg-lower")!.appliedPose;
+		const knee = loaded.skeleton.findBone("left-leg-lower")!;
 		const shin = loaded.skeleton.findBone("left-leg-lower")!;
 		const foot = { x: knee.worldX + knee.a * shin.data.length, y: knee.worldY + knee.c * shin.data.length };
 		expect(Math.hypot(foot.x - joints.leftFoot.x, foot.y - joints.leftFoot.y)).toBeLessThan(0.5);
@@ -136,9 +136,9 @@ describe("rig_template", () => {
 		expect((await h.ok("validate", { project: p })).text).toMatch(/^OK/);
 		const loaded = load(Workspace.open(p));
 		poseAt(loaded, "open", 0.4);
-		const lid = loaded.skeleton.findBone("lid")!.appliedPose;
+		const lid = loaded.skeleton.findBone("lid")!;
 		expect(lid.worldX).toBeCloseTo(-50, 3);
-		expect(lid.getWorldRotationX()).toBeCloseTo(70, 1);
+		expect(lid.worldRotationX).toBeCloseTo(70, 1);
 	});
 
 	it("rolls a wheel", async () => {
@@ -203,10 +203,10 @@ describe("rig_template", () => {
 		const loaded = load(Workspace.open(p));
 		poseAt(loaded, "appear", 0.25);
 		const slot = loaded.skeleton.findSlot("wheel")!;
-		expect(slot.appliedPose.color.a).toBeGreaterThan(0.5);
-		expect(slot.appliedPose.color.a).toBeLessThan(1);
+		expect(slot.color[3]).toBeGreaterThan(0.5);
+		expect(slot.color[3]).toBeLessThan(1);
 		poseAt(loaded, "appear", 0.7);
-		expect(loaded.skeleton.findSlot("wheel")!.appliedPose.getAttachment()).toBeNull();
+		expect(loaded.skeleton.findSlot("wheel")!.attachment).toBeNull();
 	});
 
 	it("flags a mesh that folds over itself, but not uniform scaling", async () => {

@@ -7,7 +7,7 @@ import { COIN } from "./coin.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { RegionAttachment } from "@esotericsoftware/spine-core";
+import { regionVertices } from "../src/engine/index.js";
 import { writePsdBuffer } from "ag-psd";
 import { PNG } from "pngjs";
 import { load, poseAt } from "../src/runtime.js";
@@ -50,10 +50,9 @@ function regionCorners(): Record<string, number[]> {
 	const { skeleton } = load(Workspace.open(project));
 	const out: Record<string, number[]> = {};
 	for (const slot of skeleton.slots) {
-		const att = slot.appliedPose.getAttachment();
-		if (!(att instanceof RegionAttachment)) continue;
-		const v = new Array<number>(8);
-		att.computeWorldVertices(slot, att.getOffsets(slot.appliedPose), v, 0, 2);
+		const att = slot.attachment;
+		if (att?.kind !== "region") continue;
+		const v = regionVertices(slot, att);
 		out[slot.data.name] = v;
 	}
 	return out;
@@ -153,8 +152,8 @@ describe("rydspine end to end", () => {
 		// IK overrides the arm's own keys: the arm tip stays on the (reachable) target.
 		const loaded = load(Workspace.open(project));
 		poseAt(loaded, "pop", 0.3);
-		const lower = loaded.skeleton.findBone("lower")!.appliedPose;
-		const target = loaded.skeleton.findBone("target")!.appliedPose;
+		const lower = loaded.skeleton.findBone("lower")!;
+		const target = loaded.skeleton.findBone("target")!;
 		expect(Math.hypot(lower.worldX + lower.a * 40 - target.worldX, lower.worldY + lower.c * 40 - target.worldY)).toBeLessThan(1);
 		const shot = await ok("preview", { project, animation: "pop", frames: 6 });
 		expect(shot.content.some((c) => c.type === "image")).toBe(true);
@@ -263,7 +262,11 @@ describe("existing Spine project (coin, exported by Spine 4.3.75-beta)", () => {
 
 	it("rejects binary and pre-4.3 files with a clear message", async () => {
 		const bin = await call("project_import", { name: "bin", skeleton: join(COIN, "coin.png"), atlas: join(COIN, "coin.atlas") });
-		expect(bin.text).toMatch(/\.json or binary \.skel/);
+		expect(bin.text).toMatch(/as \.json, as exported/);
+		const skel = join(root, "coin.skel");
+		writeFileSync(skel, "binary");
+		const r = await call("project_import", { name: "skel", skeleton: skel, atlas: join(COIN, "coin.atlas") });
+		expect(r.text).toMatch(/binary \.skel is not supported: open the project in the Spine Editor and export it as JSON/);
 	});
 });
 

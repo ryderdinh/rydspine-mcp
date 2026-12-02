@@ -1,7 +1,7 @@
 // bone_update compensate: aiming or moving a bone leaves its child bones and attachments where they are.
 import { join } from "node:path";
-import { RegionAttachment } from "@esotericsoftware/spine-core";
 import { beforeAll, expect, it } from "vitest";
+import { regionVertices } from "../src/engine/index.js";
 import { load } from "../src/runtime.js";
 import { Workspace } from "../src/workspace.js";
 import { connect, shape } from "./helpers.js";
@@ -17,13 +17,12 @@ function snapshot(project: string) {
 	const { skeleton } = load(Workspace.open(project));
 	const out: Record<string, number[]> = {};
 	for (const slot of skeleton.slots) {
-		const att = slot.appliedPose.attachment;
-		if (!(att instanceof RegionAttachment)) continue;
-		const v = new Array<number>(8);
-		att.computeWorldVertices(slot, att.getOffsets(slot.appliedPose), v, 0, 2);
+		const att = slot.attachment;
+		if (att?.kind !== "region") continue;
+		const v = regionVertices(slot, att);
 		out[`slot ${slot.data.name}`] = v;
 	}
-	for (const b of skeleton.bones) out[`bone ${b.data.name}`] = [b.appliedPose.worldX, b.appliedPose.worldY, b.appliedPose.getWorldRotationX()];
+	for (const b of skeleton.bones) out[`bone ${b.data.name}`] = [b.worldX, b.worldY, b.worldRotationX];
 	return out;
 }
 

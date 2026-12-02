@@ -3,7 +3,7 @@
 <p align="center">
   <b>Rig and animate Spine 4.3 skeletons by asking your AI.</b><br>
   An MCP server that turns PSDs, PNG parts or a flat picture into bones, meshes, constraints and animations,<br>
-  and checks every edit with the official Spine runtime.
+  and checks every edit with its own Spine 4.3 pose engine.
 </p>
 
 <p align="center">
@@ -32,20 +32,20 @@
 Rigging a 2D character in Spine takes hours of placing bones, weighting meshes and keying curves. rydspine gives an AI assistant (Claude Code, Claude Desktop, Codex or any MCP client) a set of precise, typed tools for that work, so you can say *"rig this dragon and make it fly"* and get a real Spine project back.
 
 - **The AI reasons, the server executes.** The model reads your art and picks bones and motions; rydspine performs each step as a validated, undoable operation. It never calls a model itself.
-- **Checked by the real runtime.** Every edit is loaded and played in the official `spine-core` 4.3 runtime before it is saved, and rejected if it breaks the skeleton.
-- **Real Spine output.** Skeleton JSON, atlas and PNG for any Spine 4.3 runtime, plus a self-contained HTML player. Open it in the Spine Editor with *Import Data* and keep working by hand.
+- **Checked on every edit.** Every edit is loaded and played in rydspine's own pose engine before it is saved, and rejected if it breaks the skeleton. The engine is tested frame by frame against poses recorded from Spine, and `validate` with `editor: true` checks the result in your own Spine Editor.
+- **Spine 4.3 files.** Skeleton JSON, atlas and PNG, plus a self-contained HTML player. Open the JSON in the Spine Editor with *Import Data*, keep working by hand, and export from there for your game (see [Licensing](#licensing)).
 - **Not just characters.** Templates and tools for limbs, wings, tails, hinges, wheels, plants, logos and props.
 
 ## Features
 
 | | |
 |---|---|
-| **Input** | Layered PSDs (with `[pivot]` marker layers for joints), separate PNG parts, flat pictures split by polygon, existing Spine 4.3 exports (JSON or binary `.skel`), image sequences |
+| **Input** | Layered PSDs (with `[pivot]` marker layers for joints), separate PNG parts, flat pictures split by polygon, existing Spine 4.3 JSON exports, image sequences |
 | **Rigging** | Bones in world coordinates, rig templates (chain, hinge, wheel, IK limb, biped, quadruped), outline-following meshes with automatic weights, IK, transform, path, physics and slider constraints, skins, left/right mirroring, points, hit boxes and clipping masks |
 | **Animation** | Motion primitives (oscillate with follow-through, tween with anticipation, bounce, walk and run cycles), hand keys, slot, constraint, event, draw order, sequence and mesh deform keys, CSS-style bezier easing |
-| **Checks** | Runtime validation, loop seam checks, folded or stretched mesh detection, foot sliding, frame previews |
+| **Checks** | Validation in rydspine's pose engine and, optionally, in your Spine Editor; loop seam checks, folded or stretched mesh detection, foot sliding, frame previews |
 | **Editing** | Every change is a version: diff, revert, lock approved parts, re-import edits made in the Spine Editor |
-| **Output** | Spine 4.3 JSON, atlas, PNG, an `images/` folder for the Spine Editor, an HTML player, and the rydspine studio web view |
+| **Output** | Spine 4.3 JSON, atlas, PNG, an `images/` folder for the Spine Editor, an HTML page with rydspine's own player, and the rydspine studio web view |
 
 49 tools in all; see the [tool reference](TOOLS.md).
 
@@ -102,24 +102,23 @@ A typical session goes through these tools; the [tool reference](TOOLS.md) has e
 | 6. Check | `validate`, `motion_check`, `preview` |
 | 7. Deliver | `export`; `project_sync` brings back edits made in the Spine Editor |
 
-Every edit runs on a copy of the project, is checked by the runtime and only then saved as a new version, so a rejected edit changes nothing. `history_list`, `history_diff` and `history_revert` move through versions; `lock_set` protects parts you have approved.
+Every edit runs on a copy of the project, is checked by the pose engine and only then saved as a new version, so a rejected edit changes nothing. `history_list`, `history_diff` and `history_revert` move through versions; `lock_set` protects parts you have approved.
 
 **Conventions.** World space is y-up, units are pixels, rotations are degrees counter-clockwise. Animation values are offsets from the setup pose; `scalex` and `scaley` are multipliers.
 
 **Rigging skill.** [`.claude/skills/spine-rigging`](.claude/skills/spine-rigging/SKILL.md) teaches agents to rig the way Esoteric's own example projects do: which constraint to use where, typical physics settings, and the rules the Spine Editor is strict about. Claude Code loads it in this repo, and the installer copies it to `~/.claude/skills/`.
 
-**Studio.** `npm run ui` (or the `ui_open` tool) serves the rydspine studio on http://127.0.0.1:5180: every project's animations in the Spine player, with check results, the bone tree, version history and frame strips.
+**Studio.** `npm run ui` (or the `ui_open` tool) serves the rydspine studio on http://127.0.0.1:5180: every project's animations in rydspine's player, with check results, the bone tree, version history and frame strips.
 
 ## Verification
 
-rydspine is tested against Spine itself, not only against its own expectations.
+rydspine is tested against Spine itself, not only against its own expectations. `test/golden` holds poses recorded from Spine for every frame of the acceptance assets and of a skeleton the Spine Editor wrote; the pose engine must match them within 0.05 px.
 
 | Command | What it checks |
 |---|---|
-| `npm test` | Unit and end-to-end tests that drive the server through a real MCP client |
+| `npm test` | Unit and end-to-end tests that drive the server through a real MCP client, and the pose engine against the recorded Spine poses |
 | `npm run acceptance` | Builds eight assets (character, dragon, tree, chest, car, logo, lantern, crab) entirely through the tools, then validates, previews and exports them |
 | `npm run spine:check` | Round-trips those assets through the real Spine Editor and compares every bone, slot and vertex frame by frame (needs the Spine Editor) |
-| `npm run skel:examples` | Converts every binary `.skel` in Esoteric's official examples and plays it against the runtime's own reading |
 | `npm run real:art` | Rigs the dragon from Spine's examples from a PSD built like an artist's delivery and compares it with the original pixel by pixel |
 
 ## Configuration
@@ -128,8 +127,8 @@ rydspine is tested against Spine itself, not only against its own expectations.
 |---|---|---|
 | `RYDSPINE_WORKSPACES` | `./workspaces` (`~/.rydspine/workspaces` when installed) | Where projects and their version history are stored |
 | `RYDSPINE_SPINE_VERSION` | `4.3.26` | Spine version written into new skeletons, to match your editor |
-| `SPINE_CLI` | — | Path to the Spine Editor executable, for `npm run spine:check` and `npm run real:art` |
-| `SPINE_ACTIVATION_CODE` | — | Linux only: lets `spine:check` download and activate the Spine Editor. Read from the environment, never stored or printed |
+| `SPINE_CLI` | Spine's default install location | Path to your Spine Editor executable, for `validate` with `editor: true`, `npm run spine:check` and `npm run real:art`. rydspine runs only the copy you installed and licensed |
+| `SPINE_ACTIVATION_CODE` | — | Maintainers and CI only, Linux: lets `spine:check` download and activate the Spine Editor. Read from the environment, never stored or printed |
 
 ## Status
 
@@ -138,6 +137,8 @@ rydspine is young (0.1, unreleased) and its tools may still change. Known gaps:
 - The Windows installer has not been tried on a Windows machine yet.
 - Splitting a flat picture fills hidden areas by spreading edge colors; it does not redraw detail.
 - Spine's own `.spine` project format is not written directly; use the Spine Editor's *Import Data* on the exported JSON.
+- Binary `.skel` files are not read; export JSON from the Spine Editor instead.
+- Physics in the pose engine, the previews and the HTML player is approximate: it follows Spine's model but not its exact step timing, so long physics chains can drift from what Spine shows. The Spine Editor (`validate` with `editor: true`) is the reference.
 
 Plans and the development log are in [`dev-notes/`](dev-notes/).
 
@@ -147,14 +148,26 @@ Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers 
 
 ## Acknowledgements
 
-- [Esoteric Software](https://esotericsoftware.com) for Spine and the [Spine Runtimes](https://github.com/EsotericSoftware/spine-runtimes), whose example projects shaped the rigging recipes.
+- [Esoteric Software](https://esotericsoftware.com) for Spine, whose example projects shaped the rigging recipes, and for clarifying how tools like rydspine may work with Spine data.
 - The community Spine MCP projects listed in [REFERENCES.md](REFERENCES.md), for ideas.
 - [ag-psd](https://github.com/Agamnentzar/ag-psd), [Delaunator](https://github.com/mapbox/delaunator) and [constrainautor](https://github.com/kninnug/Constrainautor) for PSD reading and triangulation.
+
+## Licensing
+
+rydspine reads and writes Spine skeleton data (JSON, atlas and images). It contains no [Spine Runtimes](https://github.com/EsotericSoftware/spine-runtimes) code: posing, validation, previews and the HTML player run on rydspine's own engine (`src/engine`), written for this project. Esoteric Software has confirmed that a tool which only reads and writes this data is not bound by its licenses, so rydspine and its output can be used commercially ([forum thread](https://esotericsoftware.com/forum/d/30895)).
+
+What this means for you:
+
+- **Using the data in a game or app with the Spine Runtimes** needs your own [Spine license](https://esotericsoftware.com/spine-purchase): Spine Essential or Professional (within its revenue limit) or Spine Enterprise. Spine Trial does not count. This is required by the [Spine Runtimes License](https://esotericsoftware.com/spine-runtimes-license), not by rydspine.
+- **Import into the Spine Editor first.** Esoteric supports only data exported by the Spine Editor. Open rydspine's JSON with *Import Data* (or `validate` with `editor: true`), check it, and export from the Editor before you ship it.
+- **The Spine Editor is optional.** rydspine never downloads or activates Spine for you; with `SPINE_CLI` it runs the copy you installed.
+
+rydspine is an independent project. It is not affiliated with, endorsed by or supported by Esoteric Software. Spine is a trademark of Esoteric Software LLC.
 
 ## License
 
 rydspine's own code is released under the [MIT License](LICENSE).
 
-It depends on the [Spine Runtimes](https://github.com/EsotericSoftware/spine-runtimes) (`@esotericsoftware/spine-core`, `@esotericsoftware/spine-player`), which are under the [Spine Runtimes License Agreement](https://esotericsoftware.com/spine-runtimes-license): each user of software that integrates them needs their own [Spine Editor license](https://esotericsoftware.com/spine-purchase). The HTML player that `export` writes bundles `spine-player` together with that license notice. rydspine is an independent project, not affiliated with or endorsed by Esoteric Software; Spine is a trademark of Esoteric Software LLC.
+It has no Spine Runtimes dependency; see [Licensing](#licensing) for what using its output with Spine involves.
 
 The tests download Esoteric Software's coin sample, whose images may not be used commercially (see its `license.txt`); `npm run real:art` uses art that is for demonstration only. Neither is stored in this repo. The showcase above is drawn in code by `acceptance/build.ts` and rendered with `npm run showcase`.

@@ -302,3 +302,9 @@ Esoteric (Nate) answered on the forum: see the settled decision above. rydspine 
 
 1. Acceptance on the user's own art when available (already passed on Spine's dragon art: `npm run real:art`).
 2. Flat picture splitting: first version done, edge halos removed. Possible follow-ups: AI-suggested polygons, better painting-in (inpainting with an image model).
+
+### 2026-12-02 — live MCP check after the license change
+
+- Live check through the running MCP server (code `bf13e4d`): project_create, bone_add, anim_create, anim_oscillate, anim_tween, validate, preview and export all work as before.
+- `validate` with `editor: true` reported a false failure on a skeleton without attachments: Spine leaves the empty default skin out of its export. `compareStructure` now ignores empty skins (`test/compare.test.ts`). After the fix, the Spine round trip passes with no difference on both animations.
+- Tests: 85/85 passing.

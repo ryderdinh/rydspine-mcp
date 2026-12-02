@@ -12,6 +12,8 @@ Esoteric Software ruled that a tool which replaces the Spine Editor for making o
 - A new pose engine (`src/engine`), written for rydspine, reads Spine 4.3 JSON and poses bones, IK, transform, path, physics and slider constraints, every timeline, meshes, sequences and clipping. Every tool that checked or posed a skeleton through spine-core uses it. `test/golden` compares it frame by frame with poses recorded from Spine.
 - `export` writes an HTML page that plays the skeleton with rydspine's own canvas player; the studio (`ui_open`, `npm run ui`) uses it too and no longer loads a player from a CDN.
 - `validate` takes `editor: true` to check a project with your own Spine Editor: Spine imports the JSON and exports it again, every frame is compared, and Spine renders a contact sheet per animation. Set `SPINE_CLI`, or keep Spine at its default install location. rydspine never downloads or activates Spine.
+- `spine_open` opens a project in your own Spine Editor: rydspine exports it, Spine imports the JSON into `<project>/spine/<name>.spine`, and the Editor window opens with it. `open: false` only writes the .spine file. Edits made in the Editor come back through Spine's JSON export and `project_sync`.
+- The Editor check no longer reports an empty default skin as missing (Spine leaves empty skins out of its export).
 - README: a Licensing section. Using the output with the Spine Runtimes needs your own Spine Essential, Professional or Enterprise license (Spine Trial does not count); import the JSON into the Spine Editor and export from there, since Esoteric supports only data exported by the Editor; rydspine is not affiliated with or endorsed by Esoteric Software.
 
 ### Migration

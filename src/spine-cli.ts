@@ -2,7 +2,7 @@
 // install location). Spine imports the exported JSON into a .spine project and exports it again; rydspine's pose
 // engine plays both and compares every frame, and Spine renders each animation itself as a contact sheet.
 // rydspine never downloads or activates Spine: this runs only the copy the user installed and licensed.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { platform } from "node:os";
 import { join } from "node:path";
@@ -119,6 +119,27 @@ function renderSheets(base: string[], project: string, skeleton: string, animati
 	return sheets;
 }
 
+/** Imports an exported skeleton JSON into a .spine project next to it (so the images path still resolves). */
+export function importToSpine(base: string[], json: string, project: string, opts: RunOptions = {}): string {
+	return runSpine(base, ["-i", json, "-o", project, "-r"], opts);
+}
+
+/** The command that opens a .spine project in the Spine Editor window, without waiting for it to close. On macOS
+ * a Spine inside an .app bundle is opened through `open -a`, which brings the window to the front. */
+export function editorOpenCommand(base: string[], project: string, os: string = platform()): string[] {
+	const bundle = /^(.*?\.app)\/Contents\/MacOS\//.exec(base.at(-1) ?? "");
+	if (os === "darwin" && base.length === 1 && bundle) return ["open", "-a", bundle[1], project];
+	return [...base, project];
+}
+
+/** Opens a .spine project in the Spine Editor; the editor keeps running after rydspine returns. */
+export function openInEditor(base: string[], project: string): void {
+	const [cmd, ...args] = editorOpenCommand(base, project);
+	const child = spawn(cmd, args, { detached: true, stdio: "ignore" });
+	child.on("error", () => {});
+	child.unref();
+}
+
 export interface EditorCheck {
 	asset: string;
 	ok: boolean;
@@ -135,7 +156,7 @@ export function roundTrip(base: string[], original: string, name: string, dir: s
 	rmSync(dir, { recursive: true, force: true });
 	mkdirSync(dir, { recursive: true });
 	const project = join(dir, `${name}.spine`);
-	let log = runSpine(base, ["-i", original, "-o", project, "-r"], opts);
+	let log = importToSpine(base, original, project, opts);
 	// Nonessential data keeps mesh internal edges, bone colors and other editor-only fields.
 	log += runSpine(base, ["-i", project, "-o", join(dir, "export"), "--set", "nonessential=true", "-e", "json"], opts);
 	const exported = join(dir, "export", `${name}.json`);

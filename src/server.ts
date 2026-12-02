@@ -30,7 +30,7 @@ import { writeDeformKeys } from "./deform.js";
 import { mirrorAnimation, mirrorBones } from "./mirror.js";
 import { importProject, syncProject } from "./importer.js";
 import { exportProject, rasterize, renderSvg } from "./preview.js";
-import { roundTrip, spineCommand } from "./spine-cli.js";
+import { importToSpine, openInEditor, roundTrip, spineCommand } from "./spine-cli.js";
 import { importPsd } from "./psd.js";
 import { fit, gridImage, importSplit, inspect, readImage } from "./split.js";
 import {
@@ -1283,6 +1283,41 @@ export function createServer(): McpServer {
 				if (!report.ok) throw new UserError(`fix validation errors first:\n${report.errors.join("\n")}`);
 				const { dir, files } = exportProject(ws, outDir);
 				return text(`exported to ${dir}:\n${files.join("\n")}`);
+			}),
+	);
+
+	server.registerTool(
+		"spine_open",
+		{
+			description:
+				"Open the project in your own Spine Editor (SPINE_CLI, or Spine at its default install location) to look at " +
+				"or keep editing it there. Exports the project, has Spine import the JSON into a .spine project next to it, " +
+				"then opens that project in the Spine Editor window. Each call writes a fresh .spine from the current " +
+				"version: edits made in the Editor come back only through export JSON + project_sync. open: false only " +
+				"writes the .spine file.",
+			inputSchema: { project, open: z.boolean().optional().describe("Open the Spine Editor window (default true)") },
+		},
+		({ project, open }) =>
+			run(() => {
+				const ws = Workspace.open(project);
+				const report = validate(ws);
+				if (!report.ok) throw new UserError(`fix validation errors first:\n${report.errors.join("\n")}`);
+				const cmd = spineCommand();
+				if (!cmd) throw new UserError("Spine Editor not found: install Spine, or set SPINE_CLI to the Spine executable (e.g. /Applications/Spine.app/Contents/MacOS/Spine)");
+				const name = ws.meta.name;
+				const { dir } = exportProject(ws, join(ws.dir, "spine"));
+				const file = join(dir, `${name}.spine`);
+				try {
+					importToSpine(cmd, join(dir, `${name}.json`), file);
+				} catch (e) {
+					throw new UserError(`Spine could not import the project: ${(e as Error).message.split("\n").filter(Boolean).slice(-4).join(" | ")}`);
+				}
+				if (open === false) return text(`Spine project written to ${file} (version ${ws.meta.version})`);
+				openInEditor(cmd, file);
+				return text(
+					`opening ${file} (version ${ws.meta.version}) in the Spine Editor.\n` +
+						"Edits made there are not seen by rydspine until you export JSON from Spine and call project_sync.",
+				);
 			}),
 	);
 

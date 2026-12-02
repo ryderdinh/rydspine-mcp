@@ -332,3 +332,9 @@ Esoteric (Nate) answered on the forum: see the settled decision above. rydspine 
 
 - Re-read Agensi `/terms` and `/sell`: free listings are allowed; "repackaged free skills get rejected" is approval guidance; §6.3a forbids pointing buyers to a free version or source repository. Recorded in `dev-notes/AGENSI.md`.
 - Direction: do not list the MIT skill; a separate paid skill is designed in a private repository (outside this repo). Waiting for the Founder to approve the design, the benchmark art source and the email to Agensi.
+
+### 2026-12-03 — Rigging skill: Skins section
+
+- Gap: the skill did not cover `skin_create`, `skin_variant`, `skin_remove`. Added a short "Skins" section (before "Report to the user"), based on `src/skins.ts` and `src/server.ts`.
+- Real run through the MCP tools (in-process server via `test/helpers.ts`; the registered rydspine MCP connection failed in this session): project_create, image_import (60x80 part), mesh_generate (grid 3x3), skin_create `blue`, skin_variant with a 60x40 image (refused: proportions), skin_variant with 120x160 (linked mesh, `linkedmesh` in the export), skin_variant into `default` (refused), skin_create `blue2` with `copyFrom: blue`, preview with `skin: blue` (shows the blue shirt, saved as `...-setup@blue.png`), validate OK, skin_remove `blue2`, skin_remove `default` (refused), export (skins `default`: mesh, `blue`: linkedmesh). Finding: `copyFrom: "default"` yields an empty skin, which the section states.
+- Checks: `npm run agensi:pack` rebuilt (2 files, ZIP written); typecheck clean; 90/90 tests (20 files, `test/agensi.test.ts` included).

@@ -2,7 +2,8 @@
 // .spine project and exports it again, then rydspine's pose engine plays both JSON files and compares every
 // bone, slot and attachment vertex at every frame (src/spine-cli.ts).
 //
-// Needs Spine: SPINE_CLI points at the Spine launcher (e.g. /Applications/Spine.app/Contents/MacOS/Spine).
+// Needs Spine: SPINE_CLI points at the Spine launcher, or Spine is at its default install location
+// (e.g. /Applications/Spine.app/Contents/MacOS/Spine).
 // Without it, on Linux with SPINE_ACTIVATION_CODE set (maintainers and CI only), the launcher is downloaded to ~/.cache/rydspine/spine
 // and activated from the variable. With neither, the check is skipped.
 // The activation code is read only from the environment and is never printed or written anywhere.
@@ -12,7 +13,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join, resolve } from "node:path";
-import { type EditorCheck, type RunOptions, roundTrip } from "../src/spine-cli.js";
+import { type EditorCheck, type RunOptions, roundTrip, spineCommand } from "../src/spine-cli.js";
 import { buildAll } from "./build.js";
 
 const SPINE_VERSION = process.env.RYDSPINE_SPINE_VERSION ?? "4.3.26";
@@ -22,7 +23,8 @@ const redact = (s: string) => (secret ? s.split(secret).join("<code>") : s);
 
 /** Finds or installs the Spine launcher. Returns null when Spine is not available. */
 export function launcher(): string[] | null {
-	if (process.env.SPINE_CLI) return [process.env.SPINE_CLI];
+	const installed = spineCommand();
+	if (installed) return installed;
 	if (!secret || platform() !== "linux") return null;
 	const dir = join(homedir(), ".cache", "rydspine", "spine");
 	const script = join(dir, "Spine", "Spine.sh");
@@ -58,7 +60,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	const out = resolve(process.argv[2] ?? "acceptance/out/spine-check");
 	const results = await spineCheck(out);
 	if (!results) {
-		console.log("skipped: set SPINE_CLI to the Spine launcher, or SPINE_ACTIVATION_CODE on Linux");
+		console.log("skipped: Spine not found; set SPINE_CLI to the Spine launcher, or SPINE_ACTIVATION_CODE on Linux");
 		process.exit(0);
 	}
 	for (const r of results) {

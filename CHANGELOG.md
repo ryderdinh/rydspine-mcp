@@ -4,6 +4,15 @@ All notable changes to rydspine are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added — Agensi package
+
+- `npm run agensi:pack` packages the rigging skill for the Agensi skill marketplace as `dist/agensi/rydspine-rigging.zip`: the skill body unchanged, Agensi frontmatter with trigger phrases, a requirements section and a README. It checks the package against Agensi's published submission rules (folder and name, description, text files only, size, no secrets, environment variables, risky commands or unexplained URLs). See `dev-notes/AGENSI.md`.
+- The rigging skill ends with a fixed report format: what was built, checks, files, next step.
+
+### Fixed
+
+- `npm run spine:check` finds the Spine Editor at its default install location, as `validate` and `spine_open` already did, instead of skipping when `SPINE_CLI` is unset.
+
 ### Changed — no Spine Runtimes
 
 Esoteric Software ruled that a tool which replaces the Spine Editor for making or editing skeletons must not contain the Spine Runtimes, and that a tool which only reads and writes Spine data is not bound by its licenses ([forum thread](https://esotericsoftware.com/forum/d/30895)). rydspine now ships no Esoteric code:

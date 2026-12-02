@@ -42,7 +42,8 @@ The first `npm test` downloads Esoteric Software's coin sample from `spine-runti
 - **Tool reference.** `TOOLS.md` is generated from the server's tool definitions. After changing a tool's description or parameters, run `npm run docs:tools`; a test fails while it is stale.
 - **Showcase.** The animation at the top of `README.md` is rendered from the acceptance assets: `npm run acceptance && npm run showcase` (needs ffmpeg). Re-render it when a change alters how those assets look.
 - **Docs.** Keep the workflow in `README.md` and the `spine-rigging` skill (`.claude/skills/spine-rigging/SKILL.md`) in step with tool changes. The skill teaches agents how to rig; add new patterns there when you learn them.
-- **Spine Editor checks.** If you have the Spine Editor, run `npm run spine:check` for changes to the file format, meshes, constraints or timelines: it round-trips the acceptance assets through the real editor and compares every frame. Set `SPINE_CLI` to the Spine executable.
+- **Agensi package.** The skill is also sold or listed on Agensi as `rydspine-rigging`, built by `npm run agensi:pack` from the same `SKILL.md`. Keep the skill free of secrets, shell installs and links other than the two the script allows; `test/agensi.test.ts` fails otherwise.
+- **Spine Editor checks.** If you have the Spine Editor, run `npm run spine:check` for changes to the file format, meshes, constraints or timelines: it round-trips the acceptance assets through the real editor and compares every frame. Set `SPINE_CLI` to the Spine executable if Spine is not at its default install location.
 - **Style.** TypeScript, ES modules, tabs. Match the surrounding code; comments explain why, not what. `npm run typecheck` must pass.
 - **Commits and pull requests.** One topic per pull request, with a short description of what changed and how you checked it (tests, previews, Spine round trip).
 

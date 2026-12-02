@@ -147,3 +147,16 @@ rydspine already handles these; keep them in mind when editing JSON by hand:
   (bend flipped) and physics are copied across a vertical line. Names need a side word (left/right, l/r).
 - `mirror_animation`: `swap` for side views (walk led by the other leg), `mirror` for front views on a
   symmetric rig (wave with the other hand).
+
+## Report to the user
+
+When a rig or animation is done, report in this order, briefly:
+1. What was built: bones (with any template used), meshes, constraints, skins, and each animation with its
+   length and whether it loops.
+2. Checks: the `validate` result (and `motion_check` for walks), plus what the preview frames showed. Name any
+   warning you left and why.
+3. Files: the export folder (JSON, atlas, PNG, HTML player) and, if used, the `.spine` file from `spine_open`.
+4. Next step: import the JSON into the Spine Editor and export from there before using it with the Spine
+   Runtimes (own Spine license needed).
+
+Do not claim a step worked without its tool result, and do not edit locked parts or the user's art files.

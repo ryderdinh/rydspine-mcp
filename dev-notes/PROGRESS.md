@@ -308,3 +308,11 @@ Esoteric (Nate) answered on the forum: see the settled decision above. rydspine 
 - Live check through the running MCP server (code `bf13e4d`): project_create, bone_add, anim_create, anim_oscillate, anim_tween, validate, preview and export all work as before.
 - `validate` with `editor: true` reported a false failure on a skeleton without attachments: Spine leaves the empty default skin out of its export. `compareStructure` now ignores empty skins (`test/compare.test.ts`). After the fix, the Spine round trip passes with no difference on both animations.
 - Tests: 85/85 passing.
+
+### 2026-12-02 — `spine_open`: open a project in the user's Spine Editor
+
+- New tool `spine_open` (50 tools): validates, exports to `<project>/spine/`, has the user's own Spine (`SPINE_CLI` or the default install location) import the JSON into `<name>.spine` next to it (so `images/` resolves), then opens it in the Editor window without waiting (`open -a Spine.app` on macOS, the Spine command with the project path elsewhere). `open: false` only writes the .spine. Edits made in the Editor come back through Spine's JSON export + `project_sync`.
+- `src/spine-cli.ts`: `importToSpine` (also used by `roundTrip`), `editorOpenCommand`, `openInEditor`.
+- Tests: `test/spine-open.test.ts` with a stand-in Spine script (import arguments, open call, `open: false`, missing Spine) and the open command per platform. 88/88 passing.
+- Live check on this Mac: `ticket-test` (an import of the ticket-flip export with a 30 px hop added at the end of `flip`) opened in Spine 4.3.26 through the tool.
+- Skill step 9, README (workflow row, `SPINE_CLI`, tool count), CHANGELOG, TOOLS.md and `docs/index.html` updated.

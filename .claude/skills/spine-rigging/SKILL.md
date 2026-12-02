@@ -47,6 +47,12 @@ stretchyman, tank, vine, sack, celestial-circus, diamond, …). Read the art fir
 8. `export` when done. Tell the user to open the JSON in the Spine Editor (Import Data) and export from
    there before using it with the Spine Runtimes, which need their own Spine Essential, Professional or
    Enterprise license (not Trial). rydspine is not affiliated with or endorsed by Esoteric Software.
+9. When the user wants to see or keep working on it in the Spine Editor ("open it in Spine"), call
+   `spine_open`: it exports the current version, has the user's own Spine import it into
+   `<project>/spine/<name>.spine` and opens that in the Editor window. Each call writes a fresh .spine, so
+   call it again after further edits (tell the user to close the old project in Spine first, unsaved
+   changes there are lost). rydspine does not see edits made in the Editor until the user exports JSON from
+   Spine and you call `project_sync` with it. Without Spine installed the tool says so; set `SPINE_CLI`.
 
 ## Constraint recipes
 

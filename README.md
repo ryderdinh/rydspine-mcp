@@ -47,7 +47,7 @@ Rigging a 2D character in Spine takes hours of placing bones, weighting meshes a
 | **Editing** | Every change is a version: diff, revert, lock approved parts, re-import edits made in the Spine Editor |
 | **Output** | Spine 4.3 JSON, atlas, PNG, an `images/` folder for the Spine Editor, an HTML page with rydspine's own player, and the rydspine studio web view |
 
-49 tools in all; see the [tool reference](TOOLS.md).
+50 tools in all; see the [tool reference](TOOLS.md).
 
 ## Quick start
 
@@ -100,7 +100,7 @@ A typical session goes through these tools; the [tool reference](TOOLS.md) has e
 | 4. Bind and bend | `slot_update` (art stays in place), `mesh_generate`, `constraint_add`, `shape_add`, `mirror_bones`, skins |
 | 5. Animate | `anim_create`, then `anim_gait`, `anim_oscillate`, `anim_tween`, `anim_bounce`, `anim_set_keys` and the slot, constraint, event, draw order, sequence and deform key tools |
 | 6. Check | `validate`, `motion_check`, `preview` |
-| 7. Deliver | `export`; `project_sync` brings back edits made in the Spine Editor |
+| 7. Deliver | `export`; `spine_open` opens the project in your Spine Editor, and `project_sync` brings back edits made there |
 
 Every edit runs on a copy of the project, is checked by the pose engine and only then saved as a new version, so a rejected edit changes nothing. `history_list`, `history_diff` and `history_revert` move through versions; `lock_set` protects parts you have approved.
 
@@ -127,7 +127,7 @@ rydspine is tested against Spine itself, not only against its own expectations. 
 |---|---|---|
 | `RYDSPINE_WORKSPACES` | `./workspaces` (`~/.rydspine/workspaces` when installed) | Where projects and their version history are stored |
 | `RYDSPINE_SPINE_VERSION` | `4.3.26` | Spine version written into new skeletons, to match your editor |
-| `SPINE_CLI` | Spine's default install location | Path to your Spine Editor executable, for `validate` with `editor: true`, `npm run spine:check` and `npm run real:art`. rydspine runs only the copy you installed and licensed |
+| `SPINE_CLI` | Spine's default install location | Path to your Spine Editor executable, for `validate` with `editor: true`, `spine_open`, `npm run spine:check` and `npm run real:art`. rydspine runs only the copy you installed and licensed |
 | `SPINE_ACTIVATION_CODE` | — | Maintainers and CI only, Linux: lets `spine:check` download and activate the Spine Editor. Read from the environment, never stored or printed |
 
 ## Status

@@ -43,7 +43,8 @@ Neither agent installed anything or touched files outside the trial folder. The 
 
 ## Open points for the maintainer
 
-- **Price.** The same skill is MIT-licensed in this repository, and Agensi rejects "repackaged free skills"; a paid listing of identical content invites that. List it free for reach, or sell a separate premium skill whose content is not in the repository.
+- **Price.** The same skill is MIT-licensed in this repository, and Agensi rejects "repackaged free skills"; a paid listing of identical content invites that. Free listings are allowed (Terms §6.4: the $1 minimum applies to paid skills only), but the "repackaged" line on `/sell` is approval guidance with no definition, so even a free copy may be refused. **Direction (2026-12-03):** do not list this MIT skill; build a separate paid skill whose content is not in this repository (kept in a private repository).
+- **Off-platform rule (Terms §6.3a, re-read 2026-12-03).** A listing may not send buyers off Agensi to get "the skill or any version of it", including "a free or trial version" or "a source repository". The package's README pointing at this repository, which holds the free skill, could be read that way. To ask Agensi (info@agensi.io) before submitting; fallback: publish the server on npm and name only the install command.
 - **Account.** Agensi needs an account (18+), and a paid listing needs a payout method (Stripe Connect is not offered in Vietnam; payouts there go as USDC on Solana).
 - **Testing.** Agensi's checklist asks for testing in at least two agents. The local trial below is done; the run through Agensi's own connector can only happen once the skill is uploaded (as a draft or live), so do it before going live.
 - **External dependency.** Agensi's rules do not say how a skill should state that it needs an external MCP server. The skill says so up front and tells the agent not to install anything itself; the reviewer may still ask.

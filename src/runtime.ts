@@ -1,22 +1,25 @@
-// Bridges the workspace to the official Spine 4.3 runtime: loading, posing and validation.
+// Bridges the workspace to rydspine's own pose engine (src/engine): loading, posing and validation.
+// rydspine contains no Spine Runtimes; the engine reads the Spine 4.3 JSON format itself.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
-	AnimationState,
-	AnimationStateData,
-	AtlasAttachmentLoader,
+	type AnimationData,
+	applyAnimation,
+	type AttachmentData,
 	type Bone,
-	MeshAttachment,
-	MixFrom,
-	Physics,
-	RegionAttachment,
-	type Sequence,
+	FormatError,
+	framePaths,
+	isVertexAttachment,
+	type MeshData,
+	type RegionData,
+	readSkeleton,
 	Skeleton,
 	type SkeletonData,
-	SkeletonJson,
-	TextureAtlas,
-} from "@esotericsoftware/spine-core";
-import { pack } from "./atlas.js";
+	shownPath,
+	type Slot,
+	slotVertices,
+	worldVertices,
+} from "./engine/index.js";
 import { UserError, type Workspace } from "./workspace.js";
 
 export const FPS = 30;
@@ -28,31 +31,33 @@ export interface Loaded {
 	skeleton: Skeleton;
 }
 
-/** Loads the workspace with spine-core. Throws a UserError carrying the runtime's message on bad data. */
+export { framePaths, shownPath };
+
+/** Every region and mesh image the skeleton needs, with where it is used. */
+function neededImages(data: SkeletonData): { path: string; where: string }[] {
+	const out: { path: string; where: string }[] = [];
+	for (const skin of data.skins)
+		for (const [, atts] of skin.attachments)
+			for (const [key, att] of atts)
+				if (att.kind === "region" || att.kind === "mesh") for (const path of framePaths(att)) out.push({ path, where: `${skin.name}/${key}` });
+	return out;
+}
+
+/** Loads the workspace into the pose engine. Throws a UserError on data the engine cannot read or images that are missing. */
 export function load(ws: Workspace): Loaded {
-	const atlas = new TextureAtlas(pack(ws.imagesDir, ws.imageNames(), "page.png").text);
 	let data: SkeletonData;
 	try {
-		data = new SkeletonJson(new AtlasAttachmentLoader(atlas)).readSkeletonData(ws.doc);
+		data = readSkeleton(ws.doc as unknown as Record<string, unknown>);
 	} catch (e) {
-		throw new UserError(`Spine runtime rejected the skeleton: ${(e as Error).message}`);
+		if (e instanceof FormatError) throw new UserError(`skeleton data rejected: ${e.message}`);
+		throw e;
 	}
+	for (const { path, where } of neededImages(data))
+		if (!existsSync(join(ws.imagesDir, `${path}.png`))) throw new UserError(`skeleton data rejected: image "${path}" for ${where} not found`);
 	const skeleton = new Skeleton(data);
 	skeleton.setupPose();
-	skeleton.updateWorldTransform(Physics.none);
+	skeleton.updateWorldTransform("none");
 	return { data, skeleton };
-}
-
-/** Image paths of a region or mesh; an image sequence numbers its frames (path01, path02, ...). */
-export function framePaths(att: RegionAttachment | MeshAttachment): string[] {
-	const s = att.sequence;
-	return s.hasPathSuffix() ? s.regions.map((_, i) => s.getPath(att.path!, i)) : [att.path!];
-}
-
-/** Image a slot shows now: the current frame of a sequence. */
-export function shownPath(att: RegionAttachment | MeshAttachment, pose: Parameters<Sequence["resolveIndex"]>[0]): string {
-	const s = att.sequence;
-	return s.hasPathSuffix() ? s.getPath(att.path!, s.resolveIndex(pose)) : att.path!;
 }
 
 export function boneByName(skeleton: Skeleton, name: string): Bone {
@@ -61,31 +66,42 @@ export function boneByName(skeleton: Skeleton, name: string): Bone {
 	return bone;
 }
 
+export function findAnimation(data: SkeletonData, name: string): AnimationData {
+	const a = data.animations.find((x) => x.name === name);
+	if (!a) throw new UserError(`animation "${name}" not found`);
+	return a;
+}
+
 /** Poses the skeleton at time t of an animation, keyed values only (no physics). */
 export function poseAt(loaded: Loaded, animationName: string, t: number): void {
-	const animation = loaded.data.findAnimation(animationName);
-	if (!animation) throw new UserError(`animation "${animationName}" not found`);
+	const animation = findAnimation(loaded.data, animationName);
 	loaded.skeleton.setupPose();
-	animation.apply(loaded.skeleton, t, t, false, null, 1, MixFrom.current, false, false, false);
-	loaded.skeleton.updateWorldTransform(Physics.none);
+	applyAnimation(loaded.skeleton, animation, t);
+	loaded.skeleton.updateWorldTransform("none");
 }
 
 /** Plays an animation from the start with physics, calling visit at each frame. One-shot animations hold their last pose. */
 export function play(loaded: Loaded, animationName: string, frames: number, visit: (frame: number) => void, loop = true): void {
 	const { data, skeleton } = loaded;
-	skeleton.setupPose();
-	const state = new AnimationState(new AnimationStateData(data));
-	state.setAnimation(0, animationName, loop);
+	const animation = findAnimation(data, animationName);
 	const dt = 1 / FPS;
+	let last = -1;
 	for (let i = 0; i <= frames; i++) {
-		if (i > 0) {
-			state.update(dt);
-			skeleton.update(dt);
-		}
-		state.apply(skeleton);
-		skeleton.updateWorldTransform(Physics.update);
+		let t = i * dt;
+		if (loop && animation.duration > 0) t %= animation.duration;
+		else t = Math.min(t, animation.duration);
+		if (i > 0) skeleton.update(dt);
+		skeleton.setupPose();
+		applyAnimation(skeleton, animation, t, 1, false, undefined, last);
+		last = t;
+		skeleton.updateWorldTransform(i === 0 ? "reset" : "update");
 		visit(i);
 	}
+}
+
+/** World vertices of a slot's attachment (region corners or mesh vertices). */
+export function attachmentVertices(skeleton: Skeleton, slot: Slot, att: AttachmentData | null = slot.attachment): number[] {
+	return slotVertices(skeleton, slot, att);
 }
 
 const SQUASH = 0.15;
@@ -94,7 +110,7 @@ const STRETCH = 6;
 interface MeshRef {
 	slot: number;
 	name: string;
-	mesh: MeshAttachment;
+	mesh: MeshData;
 	/** Signed world-space area of each triangle in the setup pose. */
 	ref: number[];
 	/** Bones that move the mesh: its weights, or the slot's bone. */
@@ -108,10 +124,9 @@ interface Distortion {
 	time: number;
 }
 
-function triangleAreas(skeleton: Skeleton, slotIndex: number, mesh: MeshAttachment): number[] {
-	const n = mesh.worldVerticesLength;
-	const v = new Array<number>(n);
-	mesh.computeWorldVertices(skeleton, skeleton.slots[slotIndex], 0, n, v, 0, 2);
+function triangleAreas(skeleton: Skeleton, slotIndex: number, mesh: MeshData): number[] {
+	const v = new Array<number>(mesh.worldLength);
+	worldVertices(skeleton, skeleton.slots[slotIndex], mesh, 0, mesh.worldLength, v, 0);
 	const t = mesh.triangles;
 	const out: number[] = [];
 	for (let i = 0; i < t.length; i += 3) {
@@ -125,16 +140,21 @@ function triangleAreas(skeleton: Skeleton, slotIndex: number, mesh: MeshAttachme
 function meshRefs(loaded: Loaded): MeshRef[] {
 	const { data, skeleton } = loaded;
 	skeleton.setupPose();
-	skeleton.updateWorldTransform(Physics.none);
+	skeleton.updateWorldTransform("none");
 	const refs: MeshRef[] = [];
 	for (const skin of data.skins)
-		for (const entry of skin.getAttachments())
-			if (entry.attachment instanceof MeshAttachment) {
-				const mesh = entry.attachment;
+		for (const [slot, atts] of skin.attachments)
+			for (const [name, mesh] of atts) {
+				if (mesh.kind !== "mesh") continue;
 				const bones = new Set<number>();
 				if (mesh.bones) for (let i = 0; i < mesh.bones.length; i += mesh.bones[i] + 1) for (let k = 1; k <= mesh.bones[i]; k++) bones.add(mesh.bones[i + k]);
-				else bones.add(data.slots[entry.slotIndex].boneData.index);
-				refs.push({ slot: entry.slotIndex, name: entry.placeholder, mesh, ref: triangleAreas(skeleton, entry.slotIndex, mesh), bones: [...bones] });
+				else bones.add(data.slots[slot].bone);
+				// Measure with the setup deform cleared, as if the slot showed this mesh.
+				const s = skeleton.slots[slot];
+				const saved = s.deform;
+				s.deform = [];
+				refs.push({ slot, name, mesh, ref: triangleAreas(skeleton, slot, mesh), bones: [...bones] });
+				s.deform = saved;
 			}
 	return refs;
 }
@@ -145,7 +165,7 @@ function meshRefs(loaded: Loaded): MeshRef[] {
  */
 function mirrored(skeleton: Skeleton, ref: MeshRef): boolean {
 	const signs = ref.bones.map((i) => {
-		const p = skeleton.bones[i].appliedPose;
+		const p = skeleton.bones[i];
 		return Math.sign(p.a * p.d - p.b * p.c);
 	});
 	return signs.some((s) => s < 0) && signs.some((s) => s > 0);
@@ -176,39 +196,36 @@ export function validate(ws: Workspace): Report {
 	const errors: string[] = [];
 	const warnings: string[] = [];
 	const info: string[] = [];
-	let loaded: Loaded;
+	let data: SkeletonData;
 	try {
-		loaded = load(ws);
+		data = readSkeleton(ws.doc as unknown as Record<string, unknown>);
 	} catch (e) {
-		return { ok: false, errors: [(e as Error).message], warnings, info };
+		if (e instanceof FormatError) return { ok: false, errors: [`skeleton data rejected: ${e.message}`], warnings, info };
+		throw e;
 	}
-	const { data, skeleton } = loaded;
+	for (const { path, where } of neededImages(data))
+		if (!existsSync(join(ws.imagesDir, `${path}.png`))) errors.push(`missing image "${path}" for ${where}`);
+	if (errors.length) return { ok: false, errors, warnings, info };
+	const skeleton = new Skeleton(data);
+	const loaded: Loaded = { data, skeleton };
 	const meshes = meshRefs(loaded);
-	info.push(
-		`${data.bones.length} bones, ${data.slots.length} slots, ${data.constraints.length} constraints, ` +
-			`${data.animations.length} animations`,
-	);
+	info.push(`${data.bones.length} bones, ${data.slots.length} slots, ${data.constraints.length} constraints, ${data.animations.length} animations`);
 
-	for (const skin of data.skins) {
-		for (const entry of skin.getAttachments()) {
-			const att = entry.attachment;
-			if (!(att instanceof RegionAttachment || att instanceof MeshAttachment)) continue;
-			for (const path of framePaths(att))
-				if (!existsSync(join(ws.imagesDir, `${path}.png`))) errors.push(`missing image "${path}" for ${skin.name}/${entry.placeholder}`);
-			if (att instanceof MeshAttachment && att.bones) {
+	for (const skin of data.skins)
+		for (const [, atts] of skin.attachments)
+			for (const [key, att] of atts) {
+				if (!isVertexAttachment(att) || att.kind !== "mesh" || !att.bones) continue;
 				const v = att.vertices;
 				for (let i = 0, n = att.bones.length, vi = 0; i < n; ) {
 					const count = att.bones[i++];
 					let sum = 0;
 					for (let k = 0; k < count; k++, i++, vi += 3) sum += v[vi + 2];
 					if (Math.abs(sum - 1) > 0.01) {
-						errors.push(`mesh ${entry.placeholder}: vertex weights sum to ${sum.toFixed(3)}, expected 1`);
+						errors.push(`mesh ${key}: vertex weights sum to ${sum.toFixed(3)}, expected 1`);
 						break;
 					}
 				}
 			}
-		}
-	}
 
 	for (const animation of data.animations) {
 		const name = animation.name;
@@ -223,8 +240,8 @@ export function validate(ws: Workspace): Report {
 		play(loaded, name, frames, (frame) => {
 			if (bad) return;
 			for (const b of skeleton.bones) {
-				const p = b.appliedPose;
-				if (!Number.isFinite(p.worldX) || !Number.isFinite(p.worldY)) {
+				if (!b.active) continue;
+				if (![b.worldX, b.worldY, b.a, b.b, b.c, b.d].every(Number.isFinite)) {
 					errors.push(`${name}: bone ${b.data.name} is not finite at frame ${frame}`);
 					bad = true;
 					return;
@@ -232,7 +249,7 @@ export function validate(ws: Workspace): Report {
 			}
 			for (const ref of meshes) {
 				const slot = skeleton.slots[ref.slot];
-				if (slot.appliedPose.getAttachment() !== ref.mesh) continue;
+				if (slot.attachment !== ref.mesh) continue;
 				const d = distortion(skeleton, ref, frame / FPS);
 				const prev = worst.get(ref);
 				if (mirrored(skeleton, ref)) turned.add(ref);
@@ -258,27 +275,21 @@ export function validate(ws: Workspace): Report {
 		if (ws.meta.loops[name]) {
 			const seam = loopSeam(loaded, name, animation.duration);
 			line += `, loop seam ${seam.distance.toFixed(3)}px`;
-			if (seam.distance > SEAM_TOLERANCE)
-				errors.push(`${name}: loop seam jumps ${seam.distance.toFixed(2)}px at bone ${seam.bone}`);
+			if (seam.distance > SEAM_TOLERANCE) errors.push(`${name}: loop seam jumps ${seam.distance.toFixed(2)}px at bone ${seam.bone}`);
 		}
 		info.push(line);
 	}
 
 	skeleton.setupPose();
-	skeleton.updateWorldTransform(Physics.none);
+	skeleton.updateWorldTransform("none");
 	for (const c of ws.doc.constraints) {
 		if (c.type !== "ik") continue;
 		const bones = c.bones as string[];
 		const tip = skeleton.findBone(bones[bones.length - 1]);
 		const target = skeleton.findBone(c.target as string);
 		if (!tip || !target || bones.length !== 2) continue;
-		const p = tip.appliedPose;
-		const miss = Math.hypot(
-			p.worldX + p.a * tip.data.length - target.appliedPose.worldX,
-			p.worldY + p.c * tip.data.length - target.appliedPose.worldY,
-		);
-		if (miss > IK_TOLERANCE)
-			warnings.push(`ik ${c.name}: target out of reach in setup pose (${miss.toFixed(1)}px short)`);
+		const miss = Math.hypot(tip.worldX + tip.a * tip.data.length - target.worldX, tip.worldY + tip.c * tip.data.length - target.worldY);
+		if (miss > IK_TOLERANCE) warnings.push(`ik ${c.name}: target out of reach in setup pose (${miss.toFixed(1)}px short)`);
 	}
 
 	return { ok: errors.length === 0, errors, warnings, info };
@@ -287,7 +298,7 @@ export function validate(ws: Workspace): Report {
 function loopSeam(loaded: Loaded, name: string, duration: number): { distance: number; bone: string } {
 	const sample = (t: number) => {
 		poseAt(loaded, name, t);
-		return loaded.skeleton.bones.map((b) => [b.appliedPose.worldX, b.appliedPose.worldY]);
+		return loaded.skeleton.bones.map((b) => [b.worldX, b.worldY]);
 	};
 	const start = sample(0);
 	const end = sample(duration);
@@ -318,15 +329,14 @@ export interface FootReport {
  */
 export function footSlip(ws: Workspace, animationName: string, feet: string[], tolerance = 1): FootReport[] {
 	const loaded = load(ws);
-	const animation = loaded.data.findAnimation(animationName);
-	if (!animation) throw new UserError(`animation "${animationName}" not found`);
+	const animation = findAnimation(loaded.data, animationName);
 	const bones = feet.map((f) => boneByName(loaded.skeleton, f));
-	const ground = Math.min(...bones.map((b) => b.appliedPose.worldY));
+	const ground = Math.min(...bones.map((b) => b.worldY));
 	const frames = Math.max(1, Math.round(animation.duration * FPS));
 	const track = bones.map(() => [] as { x: number; y: number }[]);
 	for (let i = 0; i <= frames; i++) {
 		poseAt(loaded, animationName, (animation.duration * i) / frames);
-		bones.forEach((b, k) => track[k].push({ x: b.appliedPose.worldX, y: b.appliedPose.worldY }));
+		bones.forEach((b, k) => track[k].push({ x: b.worldX, y: b.worldY }));
 	}
 	return bones.map((b, k) => {
 		const t = track[k];

@@ -5,13 +5,15 @@ Update this file when new sources turn up.
 
 ## Official Spine
 
-- **[EsotericSoftware/spine-runtimes](https://github.com/EsotericSoftware/spine-runtimes)** (branch 4.3). The reference runtimes
-  (`spine-ts/spine-core` is the library rydspine uses) and `examples/*/export`: ~30 sample projects (spineboy, raptor, mix-and-match,
-  stretchyman, tank, vine, sack, celestial-circus, diamond…) as `.json` + `.skel`.
-  - `npm run skel:examples` downloads them and checks `.skel` reading on every sample.
+- **[Spine JSON format](https://esotericsoftware.com/spine-json-format)** and the [Spine user guide](https://esotericsoftware.com/spine-user-guide):
+  the reference for the data rydspine reads and writes, and for what each constraint and timeline does.
+- **[EsotericSoftware/spine-runtimes](https://github.com/EsotericSoftware/spine-runtimes)** (branch 4.3), `examples/*/export` only:
+  ~30 sample projects (spineboy, raptor, mix-and-match, stretchyman, tank, vine, sack, celestial-circus, diamond…) exported by the
+  Spine Editor. They show the Editor's conventions (default values it leaves out, curve channel order…) and how Esoteric rigs.
   - Rigging patterns drawn from the samples: `.claude/skills/spine-rigging/SKILL.md`.
-  - `SkeletonJson.js` / `SkeletonBinary.js` in `node_modules/@esotericsoftware/spine-core/dist` are the reference for the format
-    (default values, curve channel order…).
+  - **Do not read or copy the runtimes' source code.** rydspine contains no Spine Runtimes code: the pose engine (`src/engine`) is
+    written from the format documentation and checked against behaviour (poses recorded from Spine, `test/golden`, and round trips
+    through the Spine Editor). Esoteric's ruling: [forum thread](https://esotericsoftware.com/forum/d/30895).
 
 ## Community MCPs for Spine (checked 2026-10-31)
 

@@ -1,11 +1,23 @@
 // Point, bounding box and clipping attachments and paths weighted to control bones, checked with the Spine runtime.
 import { join } from "node:path";
-import { Physics, PointAttachment, SkeletonBounds, Vector2 } from "@esotericsoftware/spine-core";
+import { type PointData, pointWorld, type Skeleton, slotVertices } from "../src/engine/index.js";
 import { expect, it } from "vitest";
 import { renderSvg } from "../src/preview.js";
 import { boneByName, load, poseAt } from "../src/runtime.js";
 import { Workspace } from "../src/workspace.js";
 import { connect, shape } from "./helpers.js";
+
+/** Whether a world point lies inside any bounding box (even-odd rule). */
+function hit(skeleton: Skeleton, x: number, y: number): boolean {
+	return skeleton.slots.some((slot) => {
+		if (slot.attachment?.kind !== "boundingbox") return false;
+		const v = slotVertices(skeleton, slot);
+		let inside = false;
+		for (let i = 0, j = v.length - 2; i < v.length; j = i, i += 2)
+			if (v[i + 1] > y !== v[j + 1] > y && x < ((v[j] - v[i]) * (y - v[i + 1])) / (v[j + 1] - v[i + 1]) + v[i]) inside = !inside;
+		return inside;
+	});
+}
 
 it("adds a point that follows its bone and a hit box traced from the art", async () => {
 	const h = await connect();
@@ -28,21 +40,18 @@ it("adds a point that follows its bone and a hit box traced from the art", async
 	const loaded = load(ws);
 	const { skeleton } = loaded;
 	skeleton.setupPose();
-	skeleton.updateWorldTransform(Physics.none);
+	skeleton.updateWorldTransform("none");
 	const muzzle = skeleton.findSlot("muzzle")!;
-	const point = muzzle.appliedPose.getAttachment() as PointAttachment;
-	const at = point.computeWorldPosition(muzzle.bone.appliedPose, new Vector2());
+	const at = pointWorld(muzzle.bone, muzzle.attachment as PointData);
 	expect(at.x).toBeCloseTo(150, 1);
 	expect(at.y).toBeCloseTo(80, 1);
-	expect(point.computeWorldRotation(muzzle.bone.appliedPose)).toBeCloseTo(30, 1);
+	expect(at.rotation).toBeCloseTo(30, 1);
 
 	// The traced box holds the ball (a circle of radius 20 at (0, 100)) and little else.
-	const bounds = new SkeletonBounds();
-	bounds.update(skeleton, true);
-	expect(bounds.containsPoint(0, 100)).not.toBeNull();
-	expect(bounds.containsPoint(0, 118)).not.toBeNull();
-	expect(bounds.containsPoint(19, 119)).toBeNull();
-	expect(bounds.containsPoint(0, 130)).toBeNull();
+	expect(hit(skeleton, 0, 100)).toBe(true);
+	expect(hit(skeleton, 0, 118)).toBe(true);
+	expect(hit(skeleton, 19, 119)).toBe(false);
+	expect(hit(skeleton, 0, 130)).toBe(false);
 
 	// Rotating the gun carries the muzzle along.
 	await h.ok("anim_create", { project: "gunner", name: "aim", loop: false });
@@ -50,7 +59,7 @@ it("adds a point that follows its bone and a hit box traced from the art", async
 	const aimed = load(Workspace.open("gunner"));
 	poseAt(aimed, "aim", 0);
 	const slot = aimed.skeleton.findSlot("muzzle")!;
-	const moved = (slot.appliedPose.getAttachment() as PointAttachment).computeWorldPosition(slot.bone.appliedPose, new Vector2());
+	const moved = pointWorld(slot.bone, slot.attachment as PointData);
 	expect(Math.hypot(moved.x - 100, moved.y - 50)).toBeCloseTo(Math.hypot(50, 30), 1);
 	expect(moved.y).toBeGreaterThan(80);
 
@@ -81,7 +90,7 @@ it("puts a clipping right below the first slot it masks and keeps draw order key
 	const loaded = load(ws);
 	poseAt(loaded, "fly", 0.6);
 	// The key still swaps frame and wall; the new pane stays right below sky.
-	expect(loaded.skeleton.drawOrder.appliedPose.map((s) => s.data.name)).toEqual(["frame", "pane", "sky", "bird", "wall"]);
+	expect(loaded.skeleton.drawOrder.map((s) => s.data.name)).toEqual(["frame", "pane", "sky", "bird", "wall"]);
 
 	// Sky and bird are drawn inside the mask's clip group, frame outside it.
 	const svg = renderSvg(ws, {});
@@ -125,6 +134,6 @@ it("bends a path with control bones the points are weighted to", async () => {
 	await h.ok("anim_set_keys", { project: "vine", animation: "lift", bone: "ctrl2", property: "translatey", keys: [{ time: 0, value: 60 }] });
 	const loaded = load(Workspace.open("vine"));
 	poseAt(loaded, "lift", 0);
-	expect(boneByName(loaded.skeleton, "seg3").appliedPose.worldY).toBeGreaterThan(40);
-	expect(boneByName(loaded.skeleton, "seg1").appliedPose.worldY).toBeCloseTo(0, 3);
+	expect(boneByName(loaded.skeleton, "seg3").worldY).toBeGreaterThan(40);
+	expect(boneByName(loaded.skeleton, "seg1").worldY).toBeCloseTo(0, 3);
 });

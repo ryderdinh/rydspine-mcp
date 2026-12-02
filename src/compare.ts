@@ -1,58 +1,25 @@
-// Plays two skeletons side by side with the official runtime and compares every bone, slot colour,
-// visible attachment (with its image sequence frame), attachment vertex and the draw order at every frame.
+// Plays two skeletons side by side with rydspine's pose engine and compares every bone, slot colour, visible
+// attachment (with its image sequence frame), attachment vertex and the draw order at every frame. Used to check
+// that a round trip through the Spine Editor keeps a skeleton exactly as it was.
+import { readFileSync } from "node:fs";
 import {
-	type Attachment,
-	AtlasAttachmentLoader,
-	type Event,
-	MixFrom,
-	Physics,
-	PointAttachment,
-	RegionAttachment,
+	type AnimationData,
+	applyAnimation,
+	type FiredEvent,
+	pointWorld,
+	readSkeleton,
 	Skeleton,
 	type SkeletonData,
-	TextureAtlas,
-	type TextureAtlasRegion,
-	Vector2,
-	VertexAttachment,
-} from "@esotericsoftware/spine-core";
+	slotVertices,
+} from "./engine/index.js";
 
 export const FPS = 30;
-/** Spine writes floats with fewer digits than the runtime keeps; anything below this is rounding.
+/** Spine writes floats with fewer digits than the engine keeps; anything below this is rounding.
  * Pixels for positions, hundredths for scales and colours. */
 export const TOLERANCE = 0.05;
 
-/** Loader that gives every attachment a 1x1 region: the comparison needs geometry, not pixels. */
-export class PlaceholderLoader extends AtlasAttachmentLoader {
-	private readonly region: TextureAtlasRegion;
-	constructor() {
-		const atlas = new TextureAtlas("placeholder.png\nsize:1,1\nfilter:Linear,Linear\nplaceholder\nbounds:0,0,1,1\n");
-		super(atlas);
-		this.region = atlas.regions[0];
-	}
-	protected findRegion(): TextureAtlasRegion {
-		return this.region;
-	}
-}
-
-function worldVertices(skeleton: Skeleton, slotIndex: number, att: Attachment | null): number[] {
-	const slot = skeleton.slots[slotIndex];
-	if (att instanceof RegionAttachment) {
-		const v = new Array<number>(8);
-		att.computeWorldVertices(slot, att.getOffsets(slot.appliedPose), v, 0, 2);
-		return v;
-	}
-	// Meshes, bounding boxes, clippings and paths (weighted or not).
-	if (att instanceof VertexAttachment) {
-		const v = new Array<number>(att.worldVerticesLength);
-		att.computeWorldVertices(skeleton, slot, 0, att.worldVerticesLength, v, 0, 2);
-		return v;
-	}
-	if (att instanceof PointAttachment) {
-		const p = att.computeWorldPosition(slot.bone.appliedPose, new Vector2());
-		return [p.x, p.y, att.computeWorldRotation(slot.bone.appliedPose), 0];
-	}
-	return [];
-}
+/** Reads a skeleton JSON file into the engine. */
+export const readFile = (file: string): SkeletonData => readSkeleton(JSON.parse(readFileSync(file, "utf8")));
 
 export interface Pose {
 	values: number[];
@@ -65,28 +32,28 @@ export function pose(skeleton: Skeleton): Pose {
 	const values: number[] = [];
 	const labels: string[] = [];
 	for (const b of skeleton.bones) {
-		const p = b.appliedPose;
-		for (const [k, v] of Object.entries({ x: p.worldX, y: p.worldY, a: p.a, b: p.b, c: p.c, d: p.d })) {
+		for (const [k, v] of Object.entries({ x: b.worldX, y: b.worldY, a: b.a, b: b.b, c: b.c, d: b.d })) {
 			values.push(k === "x" || k === "y" ? v : v * 100);
 			labels.push(`bone ${b.data.name} ${k}`);
 		}
 	}
 	const attachments: (string | null)[] = [];
-	skeleton.slots.forEach((s, i) => {
-		const att = s.appliedPose.getAttachment();
+	for (const s of skeleton.slots) {
+		const att = s.attachment;
 		// Frames of an image sequence share one attachment; the index tells them apart.
-		attachments.push(att ? `${att.name}#${s.appliedPose.sequenceIndex}` : null);
-		const c = s.appliedPose.color;
-		for (const [k, v] of Object.entries({ r: c.r, g: c.g, b: c.b, a: c.a })) {
-			values.push(v * 100);
+		attachments.push(att ? `${att.name}#${s.sequenceIndex}` : null);
+		["r", "g", "b", "a"].forEach((k, i) => {
+			values.push(s.color[i] * 100);
 			labels.push(`slot ${s.data.name} ${k}`);
-		}
-		worldVertices(skeleton, i, att).forEach((v, j) => {
-			values.push(v);
+		});
+		const p = att?.kind === "point" ? pointWorld(s.bone, att) : null;
+		const v = p ? [p.x, p.y, p.rotation, 0] : slotVertices(skeleton, s);
+		v.forEach((x, j) => {
+			values.push(x);
 			labels.push(`slot ${s.data.name} vertex ${j >> 1}`);
 		});
-	});
-	return { values, labels, attachments, order: skeleton.drawOrder.appliedPose.map((s) => s.data.name) };
+	}
+	return { values, labels, attachments, order: skeleton.drawOrder.map((s) => s.data.name) };
 }
 
 export interface Compared {
@@ -104,8 +71,8 @@ export interface Compared {
  * the frame times, where keys sit and a float32 rounding can land a sample on either side of a step. */
 export function compareAnimation(asset: string, a: SkeletonData, b: SkeletonData, name: string, tolerance = TOLERANCE, phase = 0): Compared {
 	const out: Compared = { asset, animation: name, frames: 0, worst: 0, where: "", problems: [] };
-	const animA = a.findAnimation(name);
-	const animB = b.findAnimation(name);
+	const animA = a.animations.find((x) => x.name === name);
+	const animB = b.animations.find((x) => x.name === name);
 	if (!animA || !animB) {
 		out.problems.push("animation missing after the round trip");
 		return out;
@@ -116,17 +83,16 @@ export function compareAnimation(asset: string, a: SkeletonData, b: SkeletonData
 	const frames = Math.round(animA.duration * FPS);
 	for (let i = 0; i <= frames; i++) {
 		const t = Math.min((i + (i > 0 ? phase : 0)) / FPS, animA.duration);
-		const poses = ([
+		const [pa, pb] = ([
 			[sa, animA],
 			[sb, animB],
 		] as const).map(([s, anim]) => {
 			s.setupPose();
-			anim.apply(s, t, t, false, null, 1, MixFrom.current, false, false, false);
+			applyAnimation(s, anim, t);
 			if (i > 0) s.update(1 / FPS);
-			s.updateWorldTransform(i === 0 ? Physics.reset : Physics.update);
+			s.updateWorldTransform(i === 0 ? "reset" : "update");
 			return pose(s);
 		});
-		const [pa, pb] = poses;
 		out.frames++;
 		if (pa.values.length !== pb.values.length) {
 			out.problems.push(`frame ${i}: pose has ${pa.values.length} values, ${pb.values.length} after the round trip`);
@@ -144,10 +110,10 @@ export function compareAnimation(asset: string, a: SkeletonData, b: SkeletonData
 		if (out.problems.length > 5) break;
 	}
 	if (out.worst > tolerance) out.problems.push(`max difference ${out.worst.toFixed(3)} (${out.where})`);
-	const fired = (s: SkeletonData, anim: typeof animA) => {
-		const events: Event[] = [];
-		anim.apply(new Skeleton(s), -1, anim.duration, false, events, 1, MixFrom.current, false, false, false);
-		return events.map((e) => `${e.data.name}@${e.time.toFixed(3)} ${e.intValue} ${e.floatValue.toFixed(3)} "${e.stringValue}" ${e.volume.toFixed(2)} ${e.balance.toFixed(2)}`);
+	const fired = (s: SkeletonData, anim: AnimationData) => {
+		const events: FiredEvent[] = [];
+		applyAnimation(new Skeleton(s), anim, anim.duration, 1, false, events, -1);
+		return events.map((e) => `${e.data.name}@${e.time.toFixed(3)} ${e.int} ${e.float.toFixed(3)} "${e.string}" ${e.volume.toFixed(2)} ${e.balance.toFixed(2)}`);
 	};
 	const [ea, eb] = [fired(a, animA), fired(b, animB)];
 	if (ea.join("|") !== eb.join("|")) out.problems.push(`events differ: ${ea.join(", ")} became ${eb.join(", ")}`);
@@ -168,12 +134,11 @@ export function compareStructure(a: SkeletonData, b: SkeletonData): string[] {
 	names("animations", a.animations, b.animations);
 	names("events", a.events, b.events);
 	for (const skin of a.skins) {
-		const other = b.findSkin(skin.name);
+		const other = b.skins.find((s) => s.name === skin.name);
 		if (!other) continue;
 		const list = (s: typeof skin) =>
-			s
-				.getAttachments()
-				.map((e) => `${a.slots[e.slotIndex].name}/${e.placeholder}:${e.attachment.constructor.name}`)
+			[...s.attachments]
+				.flatMap(([slot, atts]) => [...atts].map(([key, att]) => `${a.slots[slot].name}/${key}:${att.kind}`))
 				.sort()
 				.join(", ");
 		if (list(skin) !== list(other)) problems.push(`skin ${skin.name}: attachments differ`);

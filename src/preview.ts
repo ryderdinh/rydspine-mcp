@@ -1,10 +1,11 @@
 // Preview: renders posed frames to SVG (and PNG through a headless browser when available),
-// and exports a self-contained HTML page running the official Spine web player.
+// and exports a self-contained HTML page running rydspine's own web player (src/web/player.ts).
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { BoundingBoxAttachment, ClippingAttachment, MeshAttachment, PointAttachment, RegionAttachment, Vector2 } from "@esotericsoftware/spine-core";
 import { composePage, imageSize, pack } from "./atlas.js";
+import { pointWorld, regionVertices, slotVertices } from "./engine/index.js";
+import { imageUris, playerHtml } from "./player.js";
 import { FPS, type Loaded, load, play, shownPath } from "./runtime.js";
 import { UserError, type Workspace } from "./workspace.js";
 
@@ -60,40 +61,37 @@ function drawFrame(
 		ys.push(-y);
 		return [x, -y];
 	};
-	let clipEnd: unknown = null;
+	let clipEnd: number | null = null;
 	// Hit areas and points are drawn over the art, like the bones.
 	const overlay: string[] = [];
-	const alpha = skeleton.color.a;
-	for (const slot of skeleton.drawOrder.appliedPose) {
-		const att = slot.appliedPose.getAttachment();
-		const a = alpha * slot.appliedPose.color.a;
+	const alpha = skeleton.color[3];
+	const polygon = (v: number[]) => {
+		const poly: string[] = [];
+		for (let i = 0; i < v.length; i += 2) poly.push(pt(v[i], v[i + 1]).map(f2).join(","));
+		return poly.join(" ");
+	};
+	for (const slot of skeleton.drawOrder) {
+		const att = slot.attachment;
+		const a = alpha * slot.color[3];
 		const opacity = a < 0.999 ? ` opacity="${f2(Math.max(0, a))}"` : "";
-		if (att instanceof ClippingAttachment) {
-			if (clipEnd) parts.push("</g>");
-			const n = att.worldVerticesLength;
-			const v = new Array<number>(n);
-			att.computeWorldVertices(skeleton, slot, 0, n, v, 0, 2);
-			const poly: string[] = [];
-			for (let i = 0; i < n; i += 2) poly.push(pt(v[i], v[i + 1]).map(f2).join(","));
+		if (att?.kind === "clipping") {
+			if (clipEnd !== null) parts.push("</g>");
 			const id = `c${clipIds.n++}`;
-			parts.push(`<clipPath id="${id}"><polygon points="${poly.join(" ")}"/></clipPath><g clip-path="url(#${id})">`);
-			clipEnd = att.endSlot ?? "end";
-		} else if (att instanceof RegionAttachment) {
-			const v = new Array<number>(8);
-			att.computeWorldVertices(slot, att.getOffsets(slot.appliedPose), v, 0, 2);
-			const path = shownPath(att, slot.appliedPose);
+			parts.push(`<clipPath id="${id}"><polygon points="${polygon(slotVertices(skeleton, slot, att))}"/></clipPath><g clip-path="url(#${id})">`);
+			clipEnd = att.end;
+		} else if (att?.kind === "region") {
+			const v = regionVertices(slot, att);
+			const path = shownPath(att, slot);
 			const { width, height } = imageSize(join(ws.imagesDir, `${path}.png`));
 			const [bl, ul, ur] = [pt(v[0], v[1]), pt(v[2], v[3]), pt(v[4], v[5])];
 			pt(v[6], v[7]);
 			const m = affine([[0, 0], [width, 0], [0, height]], [ul, ur, bl]);
 			if (m) parts.push(`<use href="#${ids.get(path)}" transform="${m}"${opacity}/>`);
-		} else if (att instanceof MeshAttachment) {
-			const n = att.worldVerticesLength;
-			const v = new Array<number>(n);
-			att.computeWorldVertices(skeleton, slot, 0, n, v, 0, 2);
-			const path = shownPath(att, slot.appliedPose);
+		} else if (att?.kind === "mesh") {
+			const v = slotVertices(skeleton, slot, att);
+			const path = shownPath(att, slot);
 			const { width, height } = imageSize(join(ws.imagesDir, `${path}.png`));
-			const uv = att.regionUVs;
+			const uv = att.uvs;
 			const t = att.triangles;
 			for (let i = 0; i < t.length; i += 3) {
 				const q = [t[i], t[i + 1], t[i + 2]].map((k) => pt(v[k * 2], v[k * 2 + 1]));
@@ -108,31 +106,25 @@ function drawFrame(
 				);
 			}
 		}
-		if (showBones && att instanceof BoundingBoxAttachment) {
-			const n = att.worldVerticesLength;
-			const v = new Array<number>(n);
-			att.computeWorldVertices(skeleton, slot, 0, n, v, 0, 2);
-			const poly: string[] = [];
-			for (let i = 0; i < n; i += 2) poly.push(pt(v[i], v[i + 1]).map(f2).join(","));
-			overlay.push(`<polygon points="${poly.join(" ")}" class="box"/>`);
-		} else if (showBones && att instanceof PointAttachment) {
-			const p = slot.bone.appliedPose;
-			const w = att.computeWorldPosition(p, new Vector2());
-			const r = (att.computeWorldRotation(p) * Math.PI) / 180;
+		if (showBones && att?.kind === "boundingbox") {
+			overlay.push(`<polygon points="${polygon(slotVertices(skeleton, slot, att))}" class="box"/>`);
+		} else if (showBones && att?.kind === "point") {
+			const w = pointWorld(skeleton.bones[slot.data.bone], att);
+			const r = (w.rotation * Math.PI) / 180;
 			const [x0, y0] = pt(w.x, w.y);
 			const [x1, y1] = pt(w.x + Math.cos(r) * 14, w.y + Math.sin(r) * 14);
 			overlay.push(`<circle cx="${f2(x0)}" cy="${f2(y0)}" r="3" class="mark"/><line x1="${f2(x0)}" y1="${f2(y0)}" x2="${f2(x1)}" y2="${f2(y1)}" class="mark"/>`);
 		}
-		if (clipEnd === slot.data) {
+		if (clipEnd !== null && slot.data.index === clipEnd) {
 			parts.push("</g>");
 			clipEnd = null;
 		}
 	}
-	if (clipEnd) parts.push("</g>");
+	if (clipEnd !== null) parts.push("</g>");
 	parts.push(...overlay);
 	if (showBones) {
 		for (const bone of skeleton.bones) {
-			const p = bone.appliedPose;
+			const p = bone;
 			const [x0, y0] = pt(p.worldX, p.worldY);
 			const len = bone.data.length;
 			if (len > 0) {
@@ -156,7 +148,7 @@ export interface PreviewSpec {
 export function renderSvg(ws: Workspace, spec: PreviewSpec): string {
 	const loaded = load(ws);
 	if (spec.skin) {
-		if (!loaded.data.findSkin(spec.skin)) throw new UserError(`skin "${spec.skin}" not found`);
+		if (!loaded.data.skins.some((s) => s.name === spec.skin)) throw new UserError(`skin "${spec.skin}" not found`);
 		loaded.skeleton.setSkin(spec.skin);
 	}
 	const clipIds = { n: 0 };
@@ -166,7 +158,7 @@ export function renderSvg(ws: Workspace, spec: PreviewSpec): string {
 	if (!spec.animation) {
 		frames.push(drawFrame(ws, loaded, 0, showBones, clipIds, ids));
 	} else {
-		const animation = loaded.data.findAnimation(spec.animation);
+		const animation = loaded.data.animations.find((a) => a.name === spec.animation);
 		if (!animation) throw new UserError(`animation "${spec.animation}" not found`);
 		const duration = animation.duration;
 		const count = Math.max(1, Math.min(spec.frames ?? 6, 24));
@@ -241,54 +233,6 @@ export function exportProject(ws: Workspace, outDir?: string): { dir: string; fi
 	writeFileSync(join(dir, `${name}.json`), json);
 	writeFileSync(join(dir, `${name}.atlas`), packed.text);
 	writeFileSync(join(dir, `${name}.png`), page);
-	writeFileSync(join(dir, `${name}.html`), playerHtml(ws, json, packed.text, page));
+	writeFileSync(join(dir, `${name}.html`), playerHtml(name, doc, imageUris(ws), ws.meta.loops));
 	return { dir, files: [`${name}.json`, `${name}.atlas`, `${name}.png`, `${name}.html`, "images/"] };
-}
-
-function playerHtml(ws: Workspace, json: string, atlas: string, page: Buffer): string {
-	const name = ws.meta.name;
-	const playerDir = join(require.resolve("@esotericsoftware/spine-player/package.json"), "..", "dist");
-	const js = readFileSync(join(playerDir, "iife", "spine-player.min.js"), "utf8");
-	const css = readFileSync(join(playerDir, "spine-player.min.css"), "utf8");
-	// The bundled player is redistributed, so its license and copyright notice travel with it.
-	const license = readFileSync(join(playerDir, "..", "LICENSE"), "utf8").trim().replace(/--/g, "- -");
-	const anims = Object.keys(ws.doc.animations);
-	const config = {
-		skeleton: `${name}.json`,
-		atlas: `${name}.atlas`,
-		rawDataURIs: {
-			[`${name}.json`]: `data:application/json;base64,${Buffer.from(json).toString("base64")}`,
-			[`${name}.atlas`]: `data:text/plain;base64,${Buffer.from(atlas).toString("base64")}`,
-			[`${name}.png`]: `data:image/png;base64,${page.toString("base64")}`,
-		},
-		animation: anims[0],
-		showControls: true,
-		backgroundColor: "#2b2b2bff",
-		preserveDrawingBuffer: true,
-	};
-	return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${name} preview</title>
-<style>${css}
-html,body{margin:0;height:100%;background:#2b2b2b}#player{width:100%;height:100%}</style>
-</head>
-<body>
-<div id="player"></div>
-<!-- Spine player (@esotericsoftware/spine-player)
-${license}
--->
-<script>${js.replace(/<\/script/gi, "<\\/script")}</script>
-<script>
-window.playerReady = false;
-new spine.SpinePlayer("player", Object.assign(${JSON.stringify(config)}, {
-  success: function () { window.playerReady = true; },
-  error: function (p, msg) { window.playerError = msg; }
-}));
-</script>
-</body>
-</html>
-`;
 }

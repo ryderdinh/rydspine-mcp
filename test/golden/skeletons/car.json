@@ -1,0 +1,310 @@
+{
+  "skeleton": {
+    "spine": "4.3.26",
+    "images": "./images/",
+    "audio": "",
+    "hash": "rydspine-v12"
+  },
+  "bones": [
+    {
+      "name": "root"
+    },
+    {
+      "name": "body",
+      "parent": "root",
+      "y": 40
+    },
+    {
+      "name": "wheel-back",
+      "parent": "root",
+      "length": 23,
+      "x": -58,
+      "y": 23
+    },
+    {
+      "name": "wheel-front",
+      "parent": "root",
+      "length": 23,
+      "x": 62,
+      "y": 23
+    }
+  ],
+  "slots": [
+    {
+      "name": "body",
+      "bone": "body",
+      "attachment": "body"
+    },
+    {
+      "name": "window",
+      "bone": "body",
+      "attachment": "window"
+    },
+    {
+      "name": "tire-back",
+      "bone": "wheel-back",
+      "attachment": "tire-back"
+    },
+    {
+      "name": "hub-back",
+      "bone": "wheel-back",
+      "attachment": "hub-back"
+    },
+    {
+      "name": "tire-front",
+      "bone": "wheel-front",
+      "attachment": "tire-front"
+    },
+    {
+      "name": "hub-front",
+      "bone": "wheel-front",
+      "attachment": "hub-front"
+    }
+  ],
+  "constraints": [],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "body": {
+          "body": {
+            "width": 208,
+            "height": 70,
+            "x": 2,
+            "y": 23,
+            "rotation": 0
+          }
+        },
+        "window": {
+          "window": {
+            "width": 68,
+            "height": 24,
+            "x": -8,
+            "y": 40,
+            "rotation": 0
+          }
+        },
+        "tire-back": {
+          "tire-back": {
+            "width": 46,
+            "height": 46,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        },
+        "hub-back": {
+          "hub-back": {
+            "width": 26,
+            "height": 26,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        },
+        "tire-front": {
+          "tire-front": {
+            "width": 46,
+            "height": 46,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        },
+        "hub-front": {
+          "hub-front": {
+            "width": 26,
+            "height": 26,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        }
+      }
+    }
+  ],
+  "animations": {
+    "drive": {
+      "bones": {
+        "wheel-back": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 1,
+              "value": -360
+            }
+          ]
+        },
+        "wheel-front": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 1,
+              "value": -360
+            }
+          ]
+        },
+        "body": {
+          "translatey": [
+            {
+              "time": 0,
+              "value": 0,
+              "curve": [
+                0.021,
+                1.309,
+                0.042,
+                2.5
+              ]
+            },
+            {
+              "time": 0.063,
+              "value": 2.5,
+              "curve": [
+                0.104,
+                2.5,
+                0.146,
+                -2.5
+              ]
+            },
+            {
+              "time": 0.188,
+              "value": -2.5,
+              "curve": [
+                0.229,
+                -2.5,
+                0.271,
+                2.5
+              ]
+            },
+            {
+              "time": 0.313,
+              "value": 2.5,
+              "curve": [
+                0.354,
+                2.5,
+                0.396,
+                -2.5
+              ]
+            },
+            {
+              "time": 0.438,
+              "value": -2.5,
+              "curve": [
+                0.479,
+                -2.5,
+                0.521,
+                2.5
+              ]
+            },
+            {
+              "time": 0.563,
+              "value": 2.5,
+              "curve": [
+                0.604,
+                2.5,
+                0.646,
+                -2.5
+              ]
+            },
+            {
+              "time": 0.688,
+              "value": -2.5,
+              "curve": [
+                0.729,
+                -2.5,
+                0.771,
+                2.5
+              ]
+            },
+            {
+              "time": 0.813,
+              "value": 2.5,
+              "curve": [
+                0.854,
+                2.5,
+                0.896,
+                -2.5
+              ]
+            },
+            {
+              "time": 0.938,
+              "value": -2.5,
+              "curve": [
+                0.958,
+                -2.5,
+                0.979,
+                -1.309
+              ]
+            },
+            {
+              "time": 1,
+              "value": 0
+            }
+          ],
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0.951,
+              "curve": [
+                0.008,
+                0.983,
+                0.017,
+                1
+              ]
+            },
+            {
+              "time": 0.025,
+              "value": 1,
+              "curve": [
+                0.108,
+                1,
+                0.192,
+                -1
+              ]
+            },
+            {
+              "time": 0.275,
+              "value": -1,
+              "curve": [
+                0.358,
+                -1,
+                0.442,
+                1
+              ]
+            },
+            {
+              "time": 0.525,
+              "value": 1,
+              "curve": [
+                0.608,
+                1,
+                0.692,
+                -1
+              ]
+            },
+            {
+              "time": 0.775,
+              "value": -1,
+              "curve": [
+                0.85,
+                -1,
+                0.925,
+                0.66
+              ]
+            },
+            {
+              "time": 1,
+              "value": 0.951
+            }
+          ]
+        }
+      }
+    }
+  }
+}

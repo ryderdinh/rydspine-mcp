@@ -558,8 +558,8 @@ export async function buildAll(outDir: string): Promise<AssetReport[]> {
 	// The studio page for these assets; studio.html is the fragment for publishing, studio-local.html opens directly.
 	const extras = Object.fromEntries(reports.map((r) => [r.project, r]));
 	const subtitle = "Eight acceptance assets, rigged and animated through the rydspine MCP tools";
-	writeFileSync(join(outDir, "studio.html"), render(collect(extras), { player: "cdn", document: false, subtitle }));
-	writeFileSync(join(outDir, "studio-local.html"), render(collect(extras), { player: "cdn", document: true, subtitle }));
+	writeFileSync(join(outDir, "studio.html"), render(collect(extras), { document: false, subtitle }));
+	writeFileSync(join(outDir, "studio-local.html"), render(collect(extras), { document: true, subtitle }));
 	return reports;
 }
 

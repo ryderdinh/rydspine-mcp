@@ -1,0 +1,356 @@
+{
+  "skeleton": {
+    "spine": "4.3.26",
+    "images": "./images/",
+    "audio": "",
+    "hash": "rydspine-v18"
+  },
+  "bones": [
+    {
+      "name": "root"
+    },
+    {
+      "name": "logo",
+      "parent": "root",
+      "y": 90
+    },
+    {
+      "name": "core",
+      "parent": "logo"
+    }
+  ],
+  "slots": [
+    {
+      "name": "ring",
+      "bone": "logo",
+      "attachment": "ring"
+    },
+    {
+      "name": "badge",
+      "bone": "logo",
+      "attachment": "badge"
+    },
+    {
+      "name": "core",
+      "bone": "core",
+      "attachment": "core"
+    },
+    {
+      "name": "spark-a",
+      "bone": "logo",
+      "attachment": "spark-a"
+    },
+    {
+      "name": "spark-b",
+      "bone": "logo",
+      "attachment": "spark-b"
+    }
+  ],
+  "constraints": [],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "ring": {
+          "ring": {
+            "width": 150,
+            "height": 150,
+            "y": 0,
+            "x": 0,
+            "rotation": 0
+          }
+        },
+        "badge": {
+          "badge": {
+            "width": 128,
+            "height": 128,
+            "y": 0,
+            "x": 0,
+            "rotation": 0
+          }
+        },
+        "core": {
+          "core": {
+            "width": 64,
+            "height": 64,
+            "y": 0,
+            "x": 0,
+            "rotation": 0
+          }
+        },
+        "spark-a": {
+          "spark-a": {
+            "width": 22,
+            "height": 22,
+            "x": 74,
+            "y": 62,
+            "rotation": 0
+          }
+        },
+        "spark-b": {
+          "spark-b": {
+            "width": 16,
+            "height": 16,
+            "x": -70,
+            "y": -60,
+            "rotation": 0
+          }
+        }
+      }
+    }
+  ],
+  "animations": {
+    "appear": {
+      "bones": {
+        "logo": {
+          "scalex": [
+            {
+              "time": 0,
+              "value": 0,
+              "curve": [
+                0,
+                0,
+                0.282,
+                1.25
+              ]
+            },
+            {
+              "time": 0.486,
+              "value": 1.25,
+              "curve": [
+                0.568,
+                1.25,
+                0.599,
+                0.888
+              ]
+            },
+            {
+              "time": 0.681,
+              "value": 0.888,
+              "curve": [
+                0.736,
+                0.888,
+                0.757,
+                1.051
+              ]
+            },
+            {
+              "time": 0.812,
+              "value": 1.051,
+              "curve": [
+                0.849,
+                1.051,
+                0.863,
+                1
+              ]
+            },
+            {
+              "time": 0.9,
+              "value": 1
+            }
+          ],
+          "scaley": [
+            {
+              "time": 0,
+              "value": 0,
+              "curve": [
+                0,
+                0,
+                0.282,
+                1.25
+              ]
+            },
+            {
+              "time": 0.486,
+              "value": 1.25,
+              "curve": [
+                0.568,
+                1.25,
+                0.599,
+                0.888
+              ]
+            },
+            {
+              "time": 0.681,
+              "value": 0.888,
+              "curve": [
+                0.736,
+                0.888,
+                0.757,
+                1.051
+              ]
+            },
+            {
+              "time": 0.812,
+              "value": 1.051,
+              "curve": [
+                0.849,
+                1.051,
+                0.863,
+                1
+              ]
+            },
+            {
+              "time": 0.9,
+              "value": 1
+            }
+          ],
+          "rotate": [
+            {
+              "time": 0,
+              "value": -25,
+              "curve": [
+                0.238,
+                14,
+                0.448,
+                0
+              ]
+            },
+            {
+              "time": 0.7,
+              "value": 0
+            }
+          ]
+        },
+        "core": {
+          "rotate": [
+            {
+              "time": 0.5,
+              "value": 0,
+              "curve": [
+                0.752,
+                0,
+                0.848,
+                72
+              ]
+            },
+            {
+              "time": 1.1,
+              "value": 72
+            }
+          ]
+        }
+      },
+      "slots": {
+        "ring": {
+          "alpha": [
+            {
+              "time": 0,
+              "value": 0,
+              "curve": [
+                0,
+                0,
+                0.145,
+                1
+              ]
+            },
+            {
+              "time": 0.25,
+              "value": 1
+            }
+          ]
+        },
+        "badge": {
+          "alpha": [
+            {
+              "time": 0,
+              "value": 0,
+              "curve": [
+                0,
+                0,
+                0.145,
+                1
+              ]
+            },
+            {
+              "time": 0.25,
+              "value": 1
+            }
+          ]
+        },
+        "core": {
+          "alpha": [
+            {
+              "time": 0,
+              "value": 0,
+              "curve": [
+                0,
+                0,
+                0.145,
+                1
+              ]
+            },
+            {
+              "time": 0.25,
+              "value": 1
+            }
+          ]
+        },
+        "spark-a": {
+          "alpha": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.8,
+              "value": 0,
+              "curve": [
+                0.8,
+                0,
+                0.887,
+                1
+              ]
+            },
+            {
+              "time": 0.95,
+              "value": 1,
+              "curve": [
+                1.097,
+                1,
+                1.3,
+                0
+              ]
+            },
+            {
+              "time": 1.3,
+              "value": 0
+            }
+          ]
+        },
+        "spark-b": {
+          "alpha": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.95,
+              "value": 0,
+              "curve": [
+                0.95,
+                0,
+                1.037,
+                1
+              ]
+            },
+            {
+              "time": 1.1,
+              "value": 1,
+              "curve": [
+                1.247,
+                1,
+                1.45,
+                0
+              ]
+            },
+            {
+              "time": 1.45,
+              "value": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

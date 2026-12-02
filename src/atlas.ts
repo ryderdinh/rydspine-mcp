@@ -72,3 +72,97 @@ export function composePage(imagesDir: string, packed: Packed): Buffer {
 	}
 	return PNG.sync.write(page);
 }
+
+export interface AtlasRegion {
+	name: string;
+	/** Position on the page and size of the stored pixels, before rotation. */
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	/** Whitespace stripped when packing: offset from the bottom-left of the original image, and its size. */
+	offsetX: number;
+	offsetY: number;
+	originalWidth: number;
+	originalHeight: number;
+	/** Counter-clockwise rotation on the page: 0 or 90 (also 180, 270 in newer atlases). */
+	degrees: number;
+	/** Frame number of an image sequence, -1 otherwise. */
+	index: number;
+}
+
+export interface AtlasPage {
+	name: string;
+	pma: boolean;
+	regions: AtlasRegion[];
+}
+
+/** Reads a Spine texture atlas (.atlas text, both the 4.x `bounds:` and the older `xy:`/`size:` layout). */
+export function parseAtlas(text: string): AtlasPage[] {
+	const pages: AtlasPage[] = [];
+	let page: AtlasPage | null = null;
+	let region: AtlasRegion | null = null;
+	const nums = (v: string) => v.split(",").map((x) => Number(x.trim()));
+	const finish = () => {
+		if (region) {
+			if (!region.originalWidth) region.originalWidth = region.width;
+			if (!region.originalHeight) region.originalHeight = region.height;
+		}
+		region = null;
+	};
+	for (const raw of text.split(/\r?\n/)) {
+		const line = raw.trim();
+		if (!line) {
+			finish();
+			page = null;
+			continue;
+		}
+		const colon = line.indexOf(":");
+		if (colon < 0) {
+			finish();
+			if (!page) {
+				page = { name: line, pma: false, regions: [] };
+				pages.push(page);
+			} else {
+				region = { name: line, x: 0, y: 0, width: 0, height: 0, offsetX: 0, offsetY: 0, originalWidth: 0, originalHeight: 0, degrees: 0, index: -1 };
+				page.regions.push(region);
+			}
+			continue;
+		}
+		const key = line.slice(0, colon).trim();
+		const value = line.slice(colon + 1).trim();
+		if (!region) {
+			if (page && key === "pma") page.pma = value === "true";
+			continue;
+		}
+		const r: AtlasRegion = region;
+		switch (key) {
+			case "bounds":
+				[r.x, r.y, r.width, r.height] = nums(value);
+				break;
+			case "xy":
+				[r.x, r.y] = nums(value);
+				break;
+			case "size":
+				[r.width, r.height] = nums(value);
+				break;
+			case "offsets":
+				[r.offsetX, r.offsetY, r.originalWidth, r.originalHeight] = nums(value);
+				break;
+			case "offset":
+				[r.offsetX, r.offsetY] = nums(value);
+				break;
+			case "orig":
+				[r.originalWidth, r.originalHeight] = nums(value);
+				break;
+			case "rotate":
+				r.degrees = value === "true" ? 90 : value === "false" ? 0 : Number(value);
+				break;
+			case "index":
+				r.index = Number(value);
+				break;
+		}
+	}
+	finish();
+	return pages;
+}

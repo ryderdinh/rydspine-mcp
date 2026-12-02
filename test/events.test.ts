@@ -1,6 +1,6 @@
 // Event and draw order keys and custom bezier eases through the MCP tools, checked with the Spine runtime.
 import { join } from "node:path";
-import { type Event, MixFrom } from "@esotericsoftware/spine-core";
+import { applyAnimation, type FiredEvent } from "../src/engine/index.js";
 import { expect, it } from "vitest";
 import { renderSvg } from "../src/preview.js";
 import { load, poseAt } from "../src/runtime.js";
@@ -35,9 +35,9 @@ it("fires events with values inherited from their definition", async () => {
 	]);
 
 	const loaded = load(ws);
-	const fired: Event[] = [];
-	loaded.data.findAnimation("walk")!.apply(loaded.skeleton, 0.25, 0.75, false, fired, 1, MixFrom.current, false, false, false);
-	expect(fired.map((e) => [e.data.name, e.stringValue, e.intValue, e.volume, e.balance])).toEqual([
+	const fired: FiredEvent[] = [];
+	applyAnimation(loaded.skeleton, loaded.data.animations.find((a) => a.name === "walk")!, 0.75, 1, false, fired, 0.25);
+	expect(fired.map((e) => [e.data.name, e.string, e.int, e.volume, e.balance])).toEqual([
 		["step", "right", 0, expect.closeTo(0.8, 5), 0.5],
 		["dust", "", 3, 0, 0],
 	]);
@@ -73,7 +73,7 @@ it("keys the draw order and keeps the keys right when the setup order changes", 
 	const order = (project: string, t: number) => {
 		const loaded = load(Workspace.open(project));
 		poseAt(loaded, "swing", t);
-		return loaded.skeleton.drawOrder.appliedPose.map((s) => s.data.name);
+		return loaded.skeleton.drawOrder.map((s) => s.data.name);
 	};
 	expect(order("cards", 0.1)).toEqual(["back", "body", "arm", "front"]);
 	expect(order("cards", 0.6)).toEqual(["back", "arm", "body", "front"]);
@@ -118,5 +118,5 @@ it("takes a custom bezier as the ease of a key", async () => {
 	const loaded = load(Workspace.open("ease"));
 	poseAt(loaded, "go", 1);
 	// The overshooting curve is past the halfway value at mid-time.
-	expect(loaded.skeleton.findBone("b")!.appliedPose.rotation).toBeGreaterThan(60);
+	expect(loaded.skeleton.findBone("b")!.applied.rotation).toBeGreaterThan(60);
 });

@@ -1,6 +1,6 @@
 // Deform keys from world-space moves, and keying both scale axes at once.
 import { join } from "node:path";
-import type { MeshAttachment } from "@esotericsoftware/spine-core";
+import { slotVertices } from "../src/engine/index.js";
 import { expect, it } from "vitest";
 import { load, poseAt } from "../src/runtime.js";
 import { Workspace } from "../src/workspace.js";
@@ -10,9 +10,7 @@ function worldAt(project: string, slotName: string, anim: string, t: number): nu
 	const loaded = load(Workspace.open(project));
 	poseAt(loaded, anim, t);
 	const slot = loaded.skeleton.findSlot(slotName)!;
-	const mesh = slot.appliedPose.getAttachment() as MeshAttachment;
-	const v = new Array<number>(mesh.worldVerticesLength);
-	mesh.computeWorldVertices(loaded.skeleton, slot, 0, mesh.worldVerticesLength, v, 0, 2);
+	const v = slotVertices(loaded.skeleton, slot);
 	return Array.from({ length: v.length / 2 }, (_, i) => [v[2 * i], v[2 * i + 1]]);
 }
 

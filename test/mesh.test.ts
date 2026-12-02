@@ -1,6 +1,6 @@
 // Rebuilding a mesh in place and smooth automatic weights.
 import { join } from "node:path";
-import type { MeshAttachment } from "@esotericsoftware/spine-core";
+import { type MeshData, slotVertices } from "../src/engine/index.js";
 import { expect, it } from "vitest";
 import { load } from "../src/runtime.js";
 import type { MeshJson } from "../src/types.js";
@@ -10,10 +10,9 @@ import { connect, shape } from "./helpers.js";
 function hullWorld(name: string): number[][] {
 	const { skeleton } = load(Workspace.open("strip"));
 	const slot = skeleton.findSlot(name)!;
-	const mesh = slot.appliedPose.getAttachment() as MeshAttachment;
-	const v = new Array<number>(mesh.worldVerticesLength);
-	mesh.computeWorldVertices(skeleton, slot, 0, mesh.worldVerticesLength, v, 0, 2);
-	return Array.from({ length: mesh.hullLength / 2 }, (_, i) => [v[2 * i], v[2 * i + 1]]);
+	const mesh = slot.attachment as MeshData;
+	const v = slotVertices(skeleton, slot);
+	return Array.from({ length: mesh.hull }, (_, i) => [v[2 * i], v[2 * i + 1]]);
 }
 
 it("rebuilds a weighted mesh where it was and blends weights with smooth", async () => {

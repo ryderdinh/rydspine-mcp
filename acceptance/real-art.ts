@@ -14,13 +14,14 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { RegionAttachment, Skeleton, SkeletonJson, Physics } from "@esotericsoftware/spine-core";
+import { regionVertices, Skeleton } from "../src/engine/index.js";
 import { writePsdBuffer } from "ag-psd";
 import { PNG } from "pngjs";
 import { shownPath } from "../src/runtime.js";
 import { connect } from "../test/helpers.js";
-import { PlaceholderLoader } from "./compare.js";
-import { launcher, roundTrip, type SpineCheck } from "./spine-check.js";
+import { readFile } from "../src/compare.js";
+import { roundTrip } from "../src/spine-cli.js";
+import { launcher, opts, type SpineCheck } from "./spine-check.js";
 
 const BRANCH = process.env.RYDSPINE_RUNTIMES_BRANCH ?? "4.3";
 const CACHE = join(homedir(), ".cache", "rydspine", "spine-art");
@@ -134,22 +135,20 @@ interface Frame {
 const toCanvas = (f: Frame, x: number, y: number): Pt => [x + f.width / 2, f.height / 2 - y];
 
 function loadSkeleton(json: string): Skeleton {
-	const data = new SkeletonJson(new PlaceholderLoader()).readSkeletonData(JSON.parse(readFileSync(json, "utf8")));
-	const skeleton = new Skeleton(data);
+	const skeleton = new Skeleton(readFile(json));
 	skeleton.setupPose();
-	skeleton.updateWorldTransform(Physics.none);
+	skeleton.updateWorldTransform("none");
 	return skeleton;
 }
 
 /** World corners (ul, ur, bl) of a slot's region as shown in the current pose. */
 function corners(skeleton: Skeleton, slotName: string): { ul: Pt; ur: Pt; bl: Pt; path: string; alpha: number } | null {
 	const slot = skeleton.findSlot(slotName)!;
-	const att = slot.appliedPose.attachment;
-	if (!(att instanceof RegionAttachment)) return null;
-	const v = new Array<number>(8);
-	att.computeWorldVertices(slot, att.getOffsets(slot.appliedPose), v, 0, 2);
-	// spine-core order: bottom-left, top-left, top-right, bottom-right.
-	return { bl: [v[0], v[1]], ul: [v[2], v[3]], ur: [v[4], v[5]], path: shownPath(att, slot.appliedPose), alpha: slot.appliedPose.color.a * att.color.a };
+	const att = slot.attachment;
+	if (att?.kind !== "region") return null;
+	// Corners: bottom-left, top-left, top-right, bottom-right.
+	const v = regionVertices(slot, att);
+	return { bl: [v[0], v[1]], ul: [v[2], v[3]], ur: [v[4], v[5]], path: shownPath(att, slot), alpha: slot.color[3] * att.color[3] };
 }
 
 function drawSlot(dst: Canvas, f: Frame, skeleton: Skeleton, slot: string, imagesDir: string): void {
@@ -161,7 +160,7 @@ function drawSlot(dst: Canvas, f: Frame, skeleton: Skeleton, slot: string, image
 function renderSetup(json: string, imagesDir: string, f: Frame): Canvas {
 	const skeleton = loadSkeleton(json);
 	const out = canvas(f.width, f.height);
-	for (const slot of skeleton.drawOrder.appliedPose) drawSlot(out, f, skeleton, slot.data.name, imagesDir);
+	for (const slot of skeleton.drawOrder) drawSlot(out, f, skeleton, slot.data.name, imagesDir);
 	return out;
 }
 
@@ -202,7 +201,7 @@ export async function realArt(outDir: string): Promise<{ checks: Check[]; spine:
 
 	// The canvas: centred on world (0, 0) and big enough for every frame of every part.
 	let extent = [0, 0];
-	for (const slot of original.drawOrder.appliedPose) {
+	for (const slot of original.drawOrder) {
 		const c = corners(original, slot.data.name);
 		if (!c) continue;
 		const br: Pt = [c.ur[0] + c.bl[0] - c.ul[0], c.ur[1] + c.bl[1] - c.ul[1]];
@@ -215,30 +214,30 @@ export async function realArt(outDir: string): Promise<{ checks: Check[]; spine:
 	const sequences: { slot: string; frames: string[]; x: number; y: number }[] = [];
 	const art = join(outDir, "art");
 	mkdirSync(art, { recursive: true });
-	for (const slot of original.drawOrder.appliedPose) {
+	for (const slot of original.drawOrder) {
 		const name = slot.data.name;
-		const att = slot.appliedPose.attachment;
-		if (!(att instanceof RegionAttachment)) continue;
+		const att = slot.attachment;
+		if (att?.kind !== "region") continue;
 		const layer = canvas(f.width, f.height);
 		drawSlot(layer, f, original, name, originalImages);
 		const b = opaqueBounds(layer);
 		if (!b) continue;
 		const png = crop(layer, b);
 		layers.push({ name, left: b.left, top: b.top, right: b.right, bottom: b.bottom, imageData: { width: png.width, height: png.height, data: new Uint8ClampedArray(png.data) } });
-		const bone = slot.bone.appliedPose;
+		const bone = slot.bone;
 		const [px, py] = toCanvas(f, bone.worldX, bone.worldY).map(Math.round);
 		layers.push({ name: `${name}[pivot]`, left: px - 2, top: py - 2, right: px + 2, bottom: py + 2, hidden: true, imageData: { width: 4, height: 4, data: new Uint8ClampedArray(64).fill(255) } });
 
 		// Frame-by-frame parts: every frame drawn in place too, cut to one shared box.
-		const count = att.sequence?.regions.length ?? 0;
+		const count = att.sequence?.count ?? 0;
 		if (count > 1) {
 			const frames = Array.from({ length: count }, (_, i) => {
-				slot.appliedPose.sequenceIndex = i;
+				slot.sequenceIndex = i;
 				const c = canvas(f.width, f.height);
 				drawSlot(c, f, original, name, originalImages);
 				return c;
 			});
-			slot.appliedPose.sequenceIndex = -1;
+			slot.sequenceIndex = -1;
 			const boxes = frames.map(opaqueBounds).filter((x) => x !== null);
 			const box = {
 				left: Math.min(...boxes.map((x) => x.left)),
@@ -270,11 +269,11 @@ export async function realArt(outDir: string): Promise<{ checks: Check[]; spine:
 	const made = new Set(imported.text.match(/^ {2}(\S+) \(parent/gm)?.map((l) => l.trim().split(" ")[0]));
 	const missing = bones.filter((b) => !made.has(b.data.name));
 	if (missing.length)
-		await ok("bone_add", { project, bones: missing.map((b) => ({ name: b.data.name, x: b.appliedPose.worldX, y: b.appliedPose.worldY, space: "world" })) });
+		await ok("bone_add", { project, bones: missing.map((b) => ({ name: b.data.name, x: b.worldX, y: b.worldY, space: "world" })) });
 	for (const b of bones) if (b.parent && b.parent.data.name !== "root") await ok("bone_update", { project, name: b.data.name, parent: b.parent.data.name });
 	for (const b of bones)
 		if (b.data.length > 0)
-			await ok("bone_update", { project, name: b.data.name, rotation: b.appliedPose.getWorldRotationX(), length: b.data.length, space: "world", compensate: true });
+			await ok("bone_update", { project, name: b.data.name, rotation: b.worldRotationX, length: b.data.length, space: "world", compensate: true });
 
 	// Wings flap frame by frame.
 	for (const s of sequences) {
@@ -314,11 +313,11 @@ export async function realArt(outDir: string): Promise<{ checks: Check[]; spine:
 	const ours = loadSkeleton(join(exportDir, `${project}.json`));
 	let worstJoint = 0, worstTurn = 0, where = "";
 	for (const b of bones) {
-		const o = ours.findBone(b.data.name)!.appliedPose;
-		const d = Math.hypot(o.worldX - b.appliedPose.worldX, o.worldY - b.appliedPose.worldY);
+		const o = ours.findBone(b.data.name)!;
+		const d = Math.hypot(o.worldX - b.worldX, o.worldY - b.worldY);
 		if (d > worstJoint) [worstJoint, where] = [d, b.data.name];
 		if (b.data.length > 0) {
-			const turn = Math.abs(((o.getWorldRotationX() - b.appliedPose.getWorldRotationX() + 540) % 360) - 180);
+			const turn = Math.abs(((o.worldRotationX - b.worldRotationX + 540) % 360) - 180);
 			worstTurn = Math.max(worstTurn, turn);
 		}
 	}
@@ -340,7 +339,7 @@ export async function realArt(outDir: string): Promise<{ checks: Check[]; spine:
 	});
 
 	const base = launcher();
-	const spine = base ? roundTrip(base, join(exportDir, `${project}.json`), project, ["fly"], join(outDir, "spine")) : null;
+	const spine = base ? roundTrip(base, join(exportDir, `${project}.json`), project, join(outDir, "spine"), opts) : null;
 	writeFileSync(join(outDir, "report.json"), `${JSON.stringify({ checks, spine: spine && { ...spine, log: undefined } }, null, 2)}\n`);
 	return { checks, spine };
 }

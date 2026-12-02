@@ -796,15 +796,16 @@ Check feet for sliding: while a foot bone is on the ground its horizontal speed 
 
 ## validate
 
-Check the project with the Spine 4.3 runtime: references, images, weights, NaNs, loop seams, IK reach.
+Check the project with rydspine's pose engine: references, images, weights, NaNs, loop seams, IK reach. editor: true also checks it with your own Spine Editor (SPINE_CLI, or Spine at its default install location): Spine imports the JSON and exports it again, every frame is compared, and Spine renders a contact sheet per animation. Physics in rydspine is approximate; the Editor is the reference.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `project` | string | **Required.** Project name |
+| `editor` | boolean | Also round-trip through your installed Spine Editor (slow; needs Spine) |
 
 ## preview
 
-Render frames of an animation (or the setup pose) side by side with bones overlaid, as an image. Frames are played with physics, as the runtime would.
+Render frames of an animation (or the setup pose) side by side with bones overlaid, as an image. Frames are played with physics (approximate; validate with editor: true renders with Spine itself).
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -817,7 +818,7 @@ Render frames of an animation (or the setup pose) side by side with bones overla
 
 ## export
 
-Export skeleton JSON, atlas and PNG for Spine 4.3 runtimes, plus an HTML player page. Spine Editor users can open the JSON with File > Import Data to get a .spine project.
+Export skeleton JSON, atlas and PNG in the Spine 4.3 format, plus an HTML page that plays it with rydspine's own player. Open the JSON in the Spine Editor (File > Import Data) and export from there before using it with the Spine Runtimes, which need a Spine Essential, Professional or Enterprise license.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -826,7 +827,7 @@ Export skeleton JSON, atlas and PNG for Spine 4.3 runtimes, plus an HTML player 
 
 ## ui_open
 
-Start rydspine studio, a local web page that plays every project's animations with the Spine player and shows rigs, checks, versions and frame previews. Returns the URL to open in a browser.
+Start rydspine studio, a local web page that plays every project's animations with rydspine's player and shows rigs, checks, versions and frame previews. Returns the URL to open in a browser.
 
 | Parameter | Type | Description |
 |---|---|---|

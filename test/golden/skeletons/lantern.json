@@ -1,0 +1,524 @@
+{
+  "skeleton": {
+    "spine": "4.3.26",
+    "images": "./images/",
+    "audio": "",
+    "hash": "rydspine-v26"
+  },
+  "bones": [
+    {
+      "name": "root"
+    },
+    {
+      "name": "lantern",
+      "parent": "root",
+      "length": 60,
+      "y": 160,
+      "rotation": -90
+    },
+    {
+      "name": "flame",
+      "parent": "lantern",
+      "x": 60,
+      "rotation": 90
+    },
+    {
+      "name": "glow",
+      "parent": "root",
+      "y": 100
+    },
+    {
+      "name": "tassel",
+      "parent": "lantern",
+      "length": 44,
+      "x": 106
+    },
+    {
+      "name": "brightness",
+      "parent": "root",
+      "x": 120,
+      "y": 20
+    },
+    {
+      "name": "spark1",
+      "parent": "root",
+      "length": 40,
+      "x": -60,
+      "y": 100
+    },
+    {
+      "name": "spark2",
+      "parent": "spark1",
+      "length": 40,
+      "x": 40
+    },
+    {
+      "name": "spark3",
+      "parent": "spark2",
+      "length": 40,
+      "x": 40
+    }
+  ],
+  "slots": [
+    {
+      "name": "glow",
+      "bone": "glow",
+      "attachment": "glow"
+    },
+    {
+      "name": "cap",
+      "bone": "lantern",
+      "attachment": "cap"
+    },
+    {
+      "name": "body",
+      "bone": "lantern",
+      "attachment": "body"
+    },
+    {
+      "name": "fire",
+      "bone": "flame",
+      "attachment": "fire"
+    },
+    {
+      "name": "tassel",
+      "bone": "tassel",
+      "attachment": "tassel"
+    },
+    {
+      "name": "spark-a",
+      "bone": "spark1",
+      "attachment": "spark-a"
+    },
+    {
+      "name": "spark-b",
+      "bone": "spark2",
+      "attachment": "spark-b"
+    },
+    {
+      "name": "spark-c",
+      "bone": "spark3",
+      "attachment": "spark-c"
+    },
+    {
+      "name": "orbit-path",
+      "bone": "lantern",
+      "attachment": "orbit-path"
+    }
+  ],
+  "constraints": [
+    {
+      "type": "transform",
+      "name": "glow-follow",
+      "bones": [
+        "glow"
+      ],
+      "source": "flame",
+      "properties": {
+        "x": {
+          "to": {
+            "x": {}
+          }
+        },
+        "y": {
+          "to": {
+            "y": {}
+          }
+        }
+      },
+      "mixX": 0.6,
+      "mixY": 0.6
+    },
+    {
+      "type": "physics",
+      "name": "tassel-sway",
+      "bone": "tassel",
+      "rotate": 1,
+      "inertia": 0.4,
+      "strength": 120,
+      "damping": 0.85,
+      "mass": 2.8
+    },
+    {
+      "type": "path",
+      "name": "orbit",
+      "bones": [
+        "spark1",
+        "spark2",
+        "spark3"
+      ],
+      "spacingMode": "percent",
+      "spacing": 0.33,
+      "slot": "orbit-path"
+    },
+    {
+      "type": "slider",
+      "name": "light",
+      "animation": "flicker",
+      "time": 0.8
+    }
+  ],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "glow": {
+          "glow": {
+            "width": 120,
+            "height": 120,
+            "y": 0,
+            "x": 0,
+            "rotation": 0
+          }
+        },
+        "cap": {
+          "cap": {
+            "width": 50,
+            "height": 14,
+            "y": 0,
+            "x": 10,
+            "rotation": 90
+          }
+        },
+        "body": {
+          "body": {
+            "width": 70,
+            "height": 90,
+            "y": 0,
+            "x": 60,
+            "rotation": 90
+          }
+        },
+        "tassel": {
+          "tassel": {
+            "width": 14,
+            "height": 48,
+            "y": 0,
+            "x": 22,
+            "rotation": 90
+          }
+        },
+        "spark-a": {
+          "spark-a": {
+            "width": 14,
+            "height": 14,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        },
+        "spark-b": {
+          "spark-b": {
+            "width": 14,
+            "height": 14,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        },
+        "spark-c": {
+          "spark-c": {
+            "width": 14,
+            "height": 14,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        },
+        "fire": {
+          "fire": {
+            "path": "fire/fire",
+            "width": 18,
+            "height": 30,
+            "sequence": {
+              "count": 4,
+              "start": 1,
+              "digits": 2
+            }
+          }
+        },
+        "orbit-path": {
+          "orbit-path": {
+            "type": "path",
+            "vertexCount": 12,
+            "vertices": [
+              -15,
+              -23.33,
+              -15,
+              0,
+              -15,
+              23.33,
+              35,
+              70,
+              60,
+              70,
+              85,
+              70,
+              135,
+              23.33,
+              135,
+              0,
+              135,
+              -23.33,
+              85,
+              -70,
+              60,
+              -70,
+              35,
+              -70
+            ],
+            "lengths": [
+              107.7974,
+              215.5948,
+              323.3922,
+              431.1896
+            ],
+            "closed": true
+          }
+        }
+      }
+    }
+  ],
+  "animations": {
+    "flicker": {
+      "slots": {
+        "glow": {
+          "alpha": [
+            {
+              "time": 0,
+              "value": 0.3
+            },
+            {
+              "time": 1,
+              "value": 1
+            }
+          ]
+        }
+      }
+    },
+    "sway": {
+      "bones": {
+        "lantern": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0,
+              "curve": [
+                0.167,
+                4.189,
+                0.333,
+                8
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 8,
+              "curve": [
+                0.833,
+                8,
+                1.167,
+                -8
+              ]
+            },
+            {
+              "time": 1.5,
+              "value": -8,
+              "curve": [
+                1.667,
+                -8,
+                1.833,
+                -4.189
+              ]
+            },
+            {
+              "time": 2,
+              "value": 0
+            }
+          ]
+        }
+      },
+      "attachments": {
+        "default": {
+          "fire": {
+            "fire": {
+              "sequence": [
+                {
+                  "time": 0,
+                  "mode": "loop",
+                  "delay": 0.083
+                }
+              ]
+            }
+          }
+        }
+      },
+      "physics": {
+        "tassel-sway": {
+          "wind": [
+            {
+              "time": 0,
+              "value": 0,
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                40
+              ]
+            },
+            {
+              "time": 1,
+              "value": 40,
+              "curve": [
+                1.42,
+                40,
+                1.58,
+                0
+              ]
+            },
+            {
+              "time": 2,
+              "value": 0
+            }
+          ]
+        }
+      },
+      "path": {
+        "orbit": {
+          "position": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 2,
+              "value": 1
+            }
+          ]
+        }
+      },
+      "transform": {
+        "glow-follow": [
+          {
+            "time": 0,
+            "mixRotate": 0,
+            "mixX": 0.6,
+            "mixY": 0.6,
+            "mixScaleX": 0,
+            "mixScaleY": 0,
+            "mixShearY": 0,
+            "curve": [
+              0.42,
+              0,
+              0.58,
+              0,
+              0.42,
+              0.6,
+              0.58,
+              1,
+              0.42,
+              0.6,
+              0.58,
+              0.9,
+              0.42,
+              0,
+              0.58,
+              0,
+              0.42,
+              0,
+              0.58,
+              0,
+              0.42,
+              0,
+              0.58,
+              0
+            ]
+          },
+          {
+            "time": 1,
+            "mixRotate": 0,
+            "mixX": 1,
+            "mixY": 0.9,
+            "mixScaleX": 0,
+            "mixScaleY": 0,
+            "mixShearY": 0,
+            "curve": [
+              1.42,
+              0,
+              1.58,
+              0,
+              1.42,
+              1,
+              1.58,
+              0.6,
+              1.42,
+              0.9,
+              1.58,
+              0.6,
+              1.42,
+              0,
+              1.58,
+              0,
+              1.42,
+              0,
+              1.58,
+              0,
+              1.42,
+              0,
+              1.58,
+              0
+            ]
+          },
+          {
+            "time": 2,
+            "mixRotate": 0,
+            "mixX": 0.6,
+            "mixY": 0.6,
+            "mixScaleX": 0,
+            "mixScaleY": 0,
+            "mixShearY": 0
+          }
+        ]
+      },
+      "slider": {
+        "light": {
+          "time": [
+            {
+              "time": 0,
+              "value": 0.8,
+              "curve": [
+                0.21,
+                0.8,
+                0.29,
+                0.4
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 0.4,
+              "curve": [
+                0.794,
+                0.4,
+                0.906,
+                1
+              ]
+            },
+            {
+              "time": 1.2,
+              "value": 1,
+              "curve": [
+                1.536,
+                1,
+                1.664,
+                0.8
+              ]
+            },
+            {
+              "time": 2,
+              "value": 0.8
+            }
+          ]
+        }
+      }
+    }
+  }
+}

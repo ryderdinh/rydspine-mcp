@@ -189,8 +189,11 @@ async function main() {
 		"C:\\Program Files\\Spine\\Spine.exe",
 		"C:\\Program Files (x86)\\Spine\\Spine.exe",
 	].find(existsSync);
-	if (spine) ok(`found ${spine}; open results with Spine → Import Data… and pick the exported .json file`);
-	else note("Spine Editor not found; it is optional, exported files still work in games and the Spine runtimes");
+	if (spine) ok(`found ${spine}; open results with Spine → Import Data… and pick the exported .json file; validate with editor: true checks with it`);
+	else
+		note(
+			"Spine Editor not found; it is optional. To use results with the Spine Runtimes, import the JSON into the Spine Editor and export from there (the Runtimes need a Spine Essential, Professional or Enterprise license)",
+		);
 
 	step(5, "Test the server");
 	try {

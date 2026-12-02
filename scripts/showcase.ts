@@ -47,7 +47,7 @@ for (const [i, p] of PANELS.entries()) {
 	})) as { isError?: boolean; content: { text?: string }[] };
 	if (r.isError) throw new Error(`${p.asset}: ${r.content[0]?.text} (run npm run acceptance first)`);
 	const ws = Workspace.open(p.asset);
-	const duration = load(ws).data.findAnimation(p.animation)!.duration;
+	const duration = load(ws).data.animations.find((a) => a.name === p.animation)!.duration;
 	const cycle = duration + p.hold;
 	if (Math.abs(LENGTH / cycle - Math.round(LENGTH / cycle)) > 1e-6) throw new Error(`${p.asset}: cycle ${cycle}s does not divide ${LENGTH}s`);
 	const times = Array.from({ length: Math.round(cycle * FPS) }, (_, k) => Math.min(k / FPS, duration));

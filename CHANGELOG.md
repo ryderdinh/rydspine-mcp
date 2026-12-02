@@ -2,6 +2,24 @@
 
 All notable changes to rydspine are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed — no Spine Runtimes
+
+Esoteric Software ruled that a tool which replaces the Spine Editor for making or editing skeletons must not contain the Spine Runtimes, and that a tool which only reads and writes Spine data is not bound by its licenses ([forum thread](https://esotericsoftware.com/forum/d/30895)). rydspine now ships no Esoteric code:
+
+- `@esotericsoftware/spine-core` and `@esotericsoftware/spine-player` are removed, from dependencies and devDependencies.
+- A new pose engine (`src/engine`), written for rydspine, reads Spine 4.3 JSON and poses bones, IK, transform, path, physics and slider constraints, every timeline, meshes, sequences and clipping. Every tool that checked or posed a skeleton through spine-core uses it. `test/golden` compares it frame by frame with poses recorded from Spine.
+- `export` writes an HTML page that plays the skeleton with rydspine's own canvas player; the studio (`ui_open`, `npm run ui`) uses it too and no longer loads a player from a CDN.
+- `validate` takes `editor: true` to check a project with your own Spine Editor: Spine imports the JSON and exports it again, every frame is compared, and Spine renders a contact sheet per animation. Set `SPINE_CLI`, or keep Spine at its default install location. rydspine never downloads or activates Spine.
+- README: a Licensing section. Using the output with the Spine Runtimes needs your own Spine Essential, Professional or Enterprise license (Spine Trial does not count); import the JSON into the Spine Editor and export from there, since Esoteric supports only data exported by the Editor; rydspine is not affiliated with or endorsed by Esoteric Software.
+
+### Migration
+
+- **Binary `.skel` import is gone.** `project_import` and `project_sync` reject `.skel` with a message: export JSON from the Spine Editor instead. `npm run skel:examples` is removed.
+- **The HTML player is rydspine's.** It draws regions, meshes, sequences, clipping, alpha and blend modes; it does not draw tint colours (rgb and dark colour). For pixel-exact playback, open the export in the Spine Editor.
+- **Physics is approximate.** Without physics, the engine matches poses recorded from Spine within 0.05 px on all eight acceptance assets and on 252 of 253 animations in Esoteric's 42 examples (the exception, vine `grow` at frame 0, is a zero-scale bone whose direction is undefined). With physics, 9 of 24 example animations match exactly; the others follow Spine's model but drift, because Spine's step timing is not reproduced. Use `validate` with `editor: true` to see physics as Spine plays it.
+
 ## [0.1.0] — unreleased
 
 The first public version: 49 MCP tools that build, animate, check and export Spine 4.3 skeletons. See [TOOLS.md](TOOLS.md) for the full reference.

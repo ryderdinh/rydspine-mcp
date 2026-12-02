@@ -1,6 +1,6 @@
 // Mirroring left/right: copy one side of a rig to the other (mirror_bones) and swap or reflect an
 // animation between the sides (mirror_animation). Sides are told apart by name: left/right, l/r tokens.
-import { type BonePose, Vector2 } from "@esotericsoftware/spine-core";
+import { type Bone, pt } from "./engine/index.js";
 import { type DrawOrderJson, offsetsToNames, orderToOffsets, remapDrawOrders } from "./draworder.js";
 import { assertUnlocked, findBone } from "./rig.js";
 import { boneByName, load } from "./runtime.js";
@@ -44,7 +44,7 @@ function descendants(ws: Workspace, roots: string[]): Set<string> {
 	return out;
 }
 
-function rotationInto(frame: BonePose, worldRotation: number): number {
+function rotationInto(frame: Bone, worldRotation: number): number {
 	const r = (worldRotation * Math.PI) / 180;
 	return (Math.atan2(frame.a * Math.sin(r) - frame.c * Math.cos(r), frame.d * Math.cos(r) - frame.b * Math.sin(r)) * 180) / Math.PI;
 }
@@ -85,18 +85,18 @@ export function mirrorBones(ws: Workspace, spec: MirrorBonesSpec): MirrorBonesRe
 	}
 	const warnings: string[] = [];
 	const before = load(ws).skeleton;
-	const axis = spec.axis ?? boneByName(before, "root").appliedPose.worldX;
-	const mirror = (x: number, y: number) => new Vector2(2 * axis - x, y);
+	const axis = spec.axis ?? boneByName(before, "root").worldX;
+	const mirror = (x: number, y: number) => pt(2 * axis - x, y);
 
 	// Bones, parents first; each copy's frame is the reflected original with its y axis flipped back.
 	for (const b of originals) {
-		const pose = boneByName(before, b.name).appliedPose;
+		const pose = boneByName(before, b.name);
 		const parent = partner.get(b.parent!) ?? b.parent!;
-		const parentPose = boneByName(load(ws).skeleton, parent).appliedPose;
+		const parentPose = boneByName(load(ws).skeleton, parent);
 		const at = parentPose.worldToLocal(mirror(pose.worldX, pose.worldY));
 		const copy: BoneJson = { ...structuredClone(b), name: partner.get(b.name)!, parent };
 		const shearX = -(b.shearX ?? 0);
-		let rotation = r2(rotationInto(parentPose, 180 - pose.getWorldRotationX()) - shearX);
+		let rotation = r2(rotationInto(parentPose, 180 - pose.worldRotationX) - shearX);
 		if (rotation <= -180) rotation += 360;
 		for (const k of ["x", "y", "rotation", "shearX", "shearY"] as const) delete copy[k];
 		if (r2(at.x)) copy.x = r2(at.x);
@@ -122,10 +122,10 @@ export function mirrorBones(ws: Workspace, spec: MirrorBonesSpec): MirrorBonesRe
 		const v = att.vertices as number[];
 		const out: number[] = [];
 		if (v.length === count * 2) {
-			const from = boneByName(before, slotBone).appliedPose;
-			const to = boneByName(after, boneFor(slotBone)).appliedPose;
+			const from = boneByName(before, slotBone);
+			const to = boneByName(after, boneFor(slotBone));
 			for (let i = 0; i < v.length; i += 2) {
-				const w = from.localToWorld(new Vector2(v[i], v[i + 1]));
+				const w = from.localToWorld(pt(v[i], v[i + 1]));
 				const l = to.worldToLocal(mirror(w.x, w.y));
 				out.push(r2(l.x), r2(l.y));
 			}
@@ -137,9 +137,9 @@ export function mirrorBones(ws: Workspace, spec: MirrorBonesSpec): MirrorBonesRe
 			const entries: [number, number, number, number][] = [];
 			for (let k = 0; k < n; k++, i += 4) {
 				const name = names[v[i]];
-				const w = boneByName(before, name).appliedPose.localToWorld(new Vector2(v[i + 1], v[i + 2]));
+				const w = boneByName(before, name).localToWorld(pt(v[i + 1], v[i + 2]));
 				const target = boneFor(name);
-				const l = boneByName(after, target).appliedPose.worldToLocal(mirror(w.x, w.y));
+				const l = boneByName(after, target).worldToLocal(mirror(w.x, w.y));
 				entries.push([names.indexOf(target), r2(l.x), r2(l.y), v[i + 3]]);
 			}
 			// Spine Editor needs each vertex's bones in skeleton order.
@@ -237,7 +237,7 @@ export interface MirrorAnimationSpec {
 }
 
 type Matrix = [number, number, number, number];
-const linear = (p: BonePose): Matrix => [p.a, p.b, p.c, p.d];
+const linear = (p: Bone): Matrix => [p.a, p.b, p.c, p.d];
 
 /** Reflection taking the original's local frame to the partner's: inverse(partner) · mirror · original. */
 function reflection(from: Matrix, to: Matrix): Matrix {
@@ -285,7 +285,7 @@ export function mirrorAnimation(ws: Workspace, spec: MirrorAnimationSpec): strin
 		return p !== name && ws.doc.skins.some((sk) => sk.attachments[slot]?.[p]) ? p : name;
 	};
 	const skeleton = load(ws).skeleton;
-	const pose = (bone: string) => boneByName(skeleton, bone).appliedPose;
+	const pose = (bone: string) => boneByName(skeleton, bone);
 	const mirror: Matrix = [-1, 0, 0, 1];
 	const parentReflection = (bone: string): Matrix => {
 		const p = findBone(ws, bone).parent;

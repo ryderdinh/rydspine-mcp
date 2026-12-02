@@ -1,18 +1,13 @@
-// rydspine studio: a web view of the workspaces. Plays every animation with the official Spine player,
+// rydspine studio: a web view of the workspaces. Plays every animation with rydspine's own web player,
 // and shows the rig, checks, versions and frame previews. Served live by `npm run ui` (or the ui_open
 // tool), or written as one static page with `npm run ui -- --static out.html`.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, type Server } from "node:http";
-import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
-import { composePage, pack } from "./atlas.js";
+import { imageUris, playerScript } from "./player.js";
 import { describe } from "./rig.js";
 import { load, validate } from "./runtime.js";
 import { Workspace, workspacesRoot } from "./workspace.js";
-
-const require = createRequire(import.meta.url);
-const PLAYER_VERSION = "4.3.13";
-const PLAYER_CDN = `https://cdn.jsdelivr.net/npm/@esotericsoftware/spine-player@${PLAYER_VERSION}/dist/iife/spine-player.min.js`;
 
 export interface Extra {
 	title?: string;
@@ -31,7 +26,8 @@ interface ProjectView {
 	animations: { name: string; loop: boolean; duration: number; preview?: string }[];
 	history: { version: number; time: string; message: string }[];
 	counts: { bones: number; slots: number; constraints: number };
-	files: { json: string; atlas: string; png: string };
+	/** Skeleton JSON and image data URIs by attachment path, for the player. */
+	files: { skeleton: unknown; images: Record<string, string> };
 }
 
 const dataUri = (mime: string, data: Buffer | string) => `data:${mime};base64,${Buffer.from(data).toString("base64")}`;
@@ -51,11 +47,10 @@ export function collect(extras: Record<string, Extra> = {}): ProjectView[] {
 		const extra = extras[name] ?? {};
 		const report = validate(ws);
 		const checks = [
-			{ name: "Spine runtime check", ok: report.ok, detail: [...report.errors, ...report.warnings, ...report.info].join("\n") },
+			{ name: "Skeleton check", ok: report.ok, detail: [...report.errors, ...report.warnings, ...report.info].join("\n") },
 			...(extra.checks ?? []).filter((c) => c.name !== "validate" && !c.name.startsWith("preview") && c.name !== "export"),
 		];
 		const loaded = report.ok ? load(ws) : null;
-		const packed = pack(ws.imagesDir, ws.imageNames(), `${name}.png`);
 		const doc = { ...ws.doc, skeleton: { ...ws.doc.skeleton, hash: `rydspine-v${ws.meta.version}` } };
 		return {
 			name,
@@ -68,16 +63,12 @@ export function collect(extras: Record<string, Extra> = {}): ProjectView[] {
 			animations: Object.keys(ws.doc.animations).map((a) => ({
 				name: a,
 				loop: !!ws.meta.loops[a],
-				duration: loaded?.data.findAnimation(a)?.duration ?? 0,
+				duration: loaded?.data.animations.find((x) => x.name === a)?.duration ?? 0,
 				preview: latestPreview(ws, a),
 			})),
 			history: ws.history().reverse().slice(0, 12),
 			counts: { bones: ws.doc.bones.length, slots: ws.doc.slots.length, constraints: ws.doc.constraints.length },
-			files: {
-				json: dataUri("application/json", JSON.stringify(doc)),
-				atlas: dataUri("text/plain", packed.text),
-				png: dataUri("image/png", composePage(ws.imagesDir, packed)),
-			},
+			files: { skeleton: doc, images: imageUris(ws) },
 		};
 	});
 }
@@ -85,23 +76,18 @@ export function collect(extras: Record<string, Extra> = {}): ProjectView[] {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export interface RenderOptions {
-	/** "cdn" for a published page, "local" when served by the studio server (works offline). */
-	player: "cdn" | "local";
 	/** Wrap in a full HTML document (the artifact host adds its own). */
 	document: boolean;
 	subtitle?: string;
 }
 
 export function render(projects: ProjectView[], opts: RenderOptions): string {
-	const css = readFileSync(join(require.resolve("@esotericsoftware/spine-player/package.json"), "..", "dist", "spine-player.min.css"), "utf8");
 	const data = JSON.stringify(projects).replace(/</g, "\\u003c");
-	const playerSrc = opts.player === "cdn" ? PLAYER_CDN : "/spine-player.js";
 	const page = `<title>rydspine studio</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-${css}
 /* Layout: a workbench. Project rail on top, the stage (player) beside an inspector, frame strips below. */
 :root {
 	--bg: #eef0f4; --surface: #ffffff; --sunk: #e4e7ee; --ink: #1a1d26; --muted: #5a6172; --line: #d6dae3;
@@ -184,10 +170,10 @@ details pre { margin: 0; padding: 0 10px 10px; overflow-x: auto; font: 0.78rem/1
 		<div class="panel" id="panel"></div>
 	</section>
 	<section class="strips" id="strips" aria-label="Frame previews"></section>
-	<p class="note">Played by the official Spine web player ${PLAYER_VERSION}. Each project exports as skeleton JSON, atlas and PNG; open the JSON in Spine with File → Import Data.</p>
+	<p class="note">Played by rydspine's own web player (not the Spine Runtimes; physics is approximate). Each project exports as skeleton JSON, atlas and PNG; open the JSON in the Spine Editor with File → Import Data and export it from there before using it with Spine Runtimes.</p>
 </div>
 <script id="projects" type="application/json">${data}</script>
-<script src="${playerSrc}"></script>
+<script>${playerScript().replace(/<\/script/gi, "<\\/script")}</script>
 <script>
 (() => {
 	const projects = JSON.parse(document.getElementById("projects").textContent);
@@ -198,25 +184,27 @@ details pre { margin: 0; padding: 0 10px 10px; overflow-x: auto; font: 0.78rem/1
 
 	function playerBackground() {
 		const c = getComputedStyle(document.documentElement).getPropertyValue("--stage").trim() || "#2a2d36";
-		return c.length === 7 ? c + "ff" : c;
+		return c;
 	}
 
 	function mountPlayer(p, animation) {
 		if (player) { try { player.dispose(); } catch (e) {} player = null; }
 		$("player").innerHTML = "";
-		if (!window.spine) { $("player").innerHTML = '<p class="note" style="padding:16px">The Spine player could not load.</p>'; return; }
+		if (!window.rydspine) { $("player").innerHTML = '<p class="note" style="padding:16px">The player could not load.</p>'; return; }
 		const anim = p.animations.find((a) => a.name === animation) || p.animations[0];
-		player = new spine.SpinePlayer($("player"), {
-			skeleton: p.name + ".json",
-			atlas: p.name + ".atlas",
-			rawDataURIs: { [p.name + ".json"]: p.files.json, [p.name + ".atlas"]: p.files.atlas, [p.name + ".png"]: p.files.png },
-			animation: anim ? anim.name : undefined,
-			showControls: true,
-			backgroundColor: playerBackground(),
-			alpha: false,
-			preserveDrawingBuffer: false,
-			viewport: { padLeft: "12%", padRight: "12%", padTop: "12%", padBottom: "12%" },
-		});
+		try {
+			player = new rydspine.Player($("player"), {
+				skeleton: p.files.skeleton,
+				images: p.files.images,
+				animation: anim ? anim.name : undefined,
+				loop: anim ? anim.loop || true : true,
+				background: playerBackground(),
+				padding: 0.12,
+				error: (_, msg) => { $("player").innerHTML = '<p class="note" style="padding:16px">' + esc(msg) + "</p>"; },
+			});
+		} catch (e) {
+			$("player").innerHTML = '<p class="note" style="padding:16px">' + esc(e.message || e) + "</p>";
+		}
 	}
 
 	function select(name, animation) {
@@ -254,7 +242,7 @@ details pre { margin: 0; padding: 0 10px 10px; overflow-x: auto; font: 0.78rem/1
 		if (!b || !current) return;
 		for (const x of $("anims").children) x.setAttribute("aria-pressed", String(x === b));
 		const a = current.animations.find((x) => x.name === b.dataset.anim);
-		if (player && player.skeleton) player.setAnimation(a.name, a.loop || true);
+		if (player) player.setAnimation(a.name, a.loop || true);
 	});
 	window.addEventListener("hashchange", () => { if (!current || location.hash.slice(1) !== current.name) select(location.hash.slice(1)); });
 	select(location.hash.slice(1));
@@ -267,16 +255,10 @@ details pre { margin: 0; padding: 0 10px 10px; overflow-x: auto; font: 0.78rem/1
 
 /** Serves the studio on localhost, re-reading the workspaces on every page load. */
 export function startStudio(port = 5180): Promise<{ server: Server; url: string }> {
-	const playerJs = join(require.resolve("@esotericsoftware/spine-player/package.json"), "..", "dist", "iife", "spine-player.min.js");
 	const server = createHttpServer((req, res) => {
 		try {
-			if (req.url === "/spine-player.js") {
-				res.writeHead(200, { "content-type": "text/javascript" });
-				res.end(readFileSync(playerJs));
-				return;
-			}
 			res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-			res.end(render(collect(), { player: "local", document: true, subtitle: `Workspaces in ${workspacesRoot()}` }));
+			res.end(render(collect(), { document: true, subtitle: `Workspaces in ${workspacesRoot()}` }));
 		} catch (e) {
 			res.writeHead(500, { "content-type": "text/plain" });
 			res.end(String((e as Error).stack ?? e));
@@ -295,7 +277,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 		const extrasFile = args.includes("--extras") ? args[args.indexOf("--extras") + 1] : undefined;
 		const extras: Record<string, Extra> = {};
 		if (extrasFile) for (const r of JSON.parse(readFileSync(extrasFile, "utf8")) as (Extra & { project: string })[]) extras[r.project] = r;
-		writeFileSync(resolve(staticOut), render(collect(extras), { player: "cdn", document: args.includes("--document") }));
+		writeFileSync(resolve(staticOut), render(collect(extras), { document: args.includes("--document") }));
 		console.log(`wrote ${resolve(staticOut)}`);
 	} else {
 		const port = args.includes("--port") ? Number(args[args.indexOf("--port") + 1]) : 5180;

@@ -1,6 +1,6 @@
 // Mirroring a rig side and animations between sides, checked with the Spine runtime.
 import { join } from "node:path";
-import { type Attachment, type Skeleton, Physics, RegionAttachment, VertexAttachment } from "@esotericsoftware/spine-core";
+import { type Skeleton, slotVertices } from "../src/engine/index.js";
 import { expect, it } from "vitest";
 import { otherSide } from "../src/mirror.js";
 import { boneByName, load, poseAt } from "../src/runtime.js";
@@ -9,16 +9,7 @@ import { connect, shape } from "./helpers.js";
 
 function world(skeleton: Skeleton, slotName: string): number[] {
 	const slot = skeleton.findSlot(slotName)!;
-	const att = slot.appliedPose.getAttachment() as Attachment;
-	if (att instanceof RegionAttachment) {
-		const v = new Array<number>(8);
-		att.computeWorldVertices(slot, att.getOffsets(slot.appliedPose), v, 0, 2);
-		return v;
-	}
-	const mesh = att as VertexAttachment;
-	const v = new Array<number>(mesh.worldVerticesLength);
-	mesh.computeWorldVertices(skeleton, slot, 0, mesh.worldVerticesLength, v, 0, 2);
-	return v;
+	return slotVertices(skeleton, slot);
 }
 
 const pairs = (v: number[]) => Array.from({ length: v.length / 2 }, (_, i) => [v[2 * i], v[2 * i + 1]]);
@@ -81,10 +72,10 @@ it("copies a side of the rig across the mirror line", async () => {
 
 	const { skeleton } = load(ws);
 	skeleton.setupPose();
-	skeleton.updateWorldTransform(Physics.none);
+	skeleton.updateWorldTransform("none");
 	for (const n of ["upper", "lower", "target"]) {
-		const l = boneByName(skeleton, `left-${n}`).appliedPose;
-		const rt = boneByName(skeleton, `right-${n}`).appliedPose;
+		const l = boneByName(skeleton, `left-${n}`);
+		const rt = boneByName(skeleton, `right-${n}`);
 		expect(rt.worldX).toBeCloseTo(-l.worldX, 1);
 		expect(rt.worldY).toBeCloseTo(l.worldY, 1);
 	}
@@ -124,8 +115,8 @@ it("mirrors an animation so the other side moves as the reflection", async () =>
 		poseAt(dst, "wave-mirrored", t);
 		for (const bone of src.skeleton.bones) {
 			const name = otherSide(bone.data.name);
-			const a = bone.appliedPose;
-			const b = boneByName(dst.skeleton, name).appliedPose;
+			const a = bone;
+			const b = boneByName(dst.skeleton, name);
 			expect([b.worldX, b.worldY].map((v) => Math.round(v * 10) / 10)).toEqual([-a.worldX, a.worldY].map((v) => Math.round(v * 10) / 10 || 0));
 		}
 		expect(near(pairs(world(dst.skeleton, "right-hand")), pairs(world(src.skeleton, "left-hand")).map(([x, y]) => [-x, y]))).toBe(true);
@@ -159,6 +150,6 @@ it("swaps left and right timelines, draw order and events as they are", async ()
 	expect((out.events as { name: string }[]).map((e) => e.name)).toEqual(["step-r"]);
 	const loaded = load(ws);
 	poseAt(loaded, "walk-other", 0.3);
-	expect(loaded.skeleton.drawOrder.appliedPose.map((s) => s.data.name)).toEqual(["body", "leg-r", "leg-l"]);
+	expect(loaded.skeleton.drawOrder.map((s) => s.data.name)).toEqual(["body", "leg-r", "leg-l"]);
 	expect((await h.call("mirror_animation", { project: "side", animation: "walk", to: "walk-other" })).text).toMatch(/already exists/);
 });

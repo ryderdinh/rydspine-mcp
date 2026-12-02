@@ -1,6 +1,6 @@
 // Deform keys: reshape a mesh over time (a glow stretching into a streak, a flag bulging, a blob squashing).
 // Shapes are described as moves in world space; they are turned into the per-vertex offsets Spine stores.
-import { MeshAttachment, Physics } from "@esotericsoftware/spine-core";
+import { worldVertices } from "./engine/index.js";
 import { animation, type EaseSpec, easeCurve, mergeKeys, r3, rt } from "./motion.js";
 import { assertUnlocked } from "./rig.js";
 import { boneByName, load } from "./runtime.js";
@@ -67,13 +67,14 @@ export function writeDeformKeys(ws: Workspace, s: DeformSpec): string {
 	// Setup-pose world positions of the vertices, and what turns a world move into Spine's offsets.
 	const { skeleton, data } = load(ws);
 	skeleton.setupPose();
-	skeleton.updateWorldTransform(Physics.none);
+	skeleton.updateWorldTransform("none");
 	const slot = skeleton.findSlot(s.slot)!;
-	const mesh = data.findSkin(skin)?.getAttachment(slot.data.index, name);
-	if (!(mesh instanceof MeshAttachment)) throw new UserError(`"${name}" is not a mesh`);
-	const n = mesh.worldVerticesLength / 2;
+	const mesh = data.skins.find((x) => x.name === skin)?.attachments.get(slot.data.index)?.get(name);
+	if (mesh?.kind !== "mesh") throw new UserError(`"${name}" is not a mesh`);
+	const n = mesh.worldLength / 2;
 	const world = new Array<number>(n * 2);
-	mesh.computeWorldVertices(skeleton, slot, 0, n * 2, world, 0, 2);
+	slot.deform = [];
+	worldVertices(skeleton, slot, mesh, 0, n * 2, world, 0);
 	// Each offset entry is in the space of one bone: the slot's bone, or each bone weighting the vertex.
 	const entries: { vertex: number; bone: number }[] = [];
 	if (mesh.bones)
@@ -93,7 +94,7 @@ export function writeDeformKeys(ws: Workspace, s: DeformSpec): string {
 		for (const m of k.moves ?? []) apply(moved, world, m, center);
 		const offsets: number[] = [];
 		for (const { vertex, bone } of entries) {
-			const p = skeleton.bones[bone].appliedPose;
+			const p = skeleton.bones[bone];
 			const dx = moved[vertex * 2] - world[vertex * 2];
 			const dy = moved[vertex * 2 + 1] - world[vertex * 2 + 1];
 			const det = p.a * p.d - p.b * p.c;

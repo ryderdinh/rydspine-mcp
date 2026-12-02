@@ -1,11 +1,9 @@
 // Imports an existing Spine 4.3 export (skeleton JSON plus loose images or a packed atlas) as a project.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { TextureAtlas } from "@esotericsoftware/spine-core";
 import { PNG } from "pngjs";
-import { readPng } from "./atlas.js";
+import { parseAtlas, readPng } from "./atlas.js";
 import { load } from "./runtime.js";
-import { skelToJson } from "./skel.js";
 import { SPINE_VERSION, type SkeletonDoc } from "./types.js";
 import { UserError, Workspace } from "./workspace.js";
 
@@ -24,10 +22,11 @@ function readSkeleton(path: string, notes: string[]): SkeletonDoc {
 	if (!existsSync(path)) throw new UserError(`skeleton file not found: ${path}`);
 	let doc: SkeletonDoc;
 	if (path.toLowerCase().endsWith(".skel")) {
-		doc = skelToJson(readFileSync(path));
-		notes.push("converted from binary .skel to JSON");
+		throw new UserError(
+			"binary .skel is not supported: open the project in the Spine Editor and export it as JSON (Export → JSON), then import the .json",
+		);
 	} else if (!path.toLowerCase().endsWith(".json")) {
-		throw new UserError("give the skeleton as .json or binary .skel, as exported from Spine");
+		throw new UserError("give the skeleton as .json, as exported from the Spine Editor");
 	} else {
 		try {
 			doc = JSON.parse(readFileSync(path, "utf8"));
@@ -108,9 +107,9 @@ function lockedChanges(a: SkeletonDoc, b: SkeletonDoc, locks: { bones: string[];
 /** Writes every atlas region back out as a PNG at its original (untrimmed, unrotated) size. */
 export function unpackAtlas(atlasPath: string, outDir: string): string[] {
 	if (!existsSync(atlasPath)) throw new UserError(`atlas not found: ${atlasPath}`);
-	const atlas = new TextureAtlas(readFileSync(atlasPath, "utf8"));
+	const pages = parseAtlas(readFileSync(atlasPath, "utf8"));
 	const names: string[] = [];
-	for (const page of atlas.pages) {
+	for (const page of pages) {
 		const pagePath = join(dirname(atlasPath), page.name);
 		if (!existsSync(pagePath)) throw new UserError(`atlas page not found: ${pagePath}`);
 		const src = readPng(pagePath);

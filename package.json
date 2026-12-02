@@ -31,7 +31,6 @@
     "acceptance": "tsx acceptance/build.ts",
     "spine:check": "tsx acceptance/spine-check.ts",
     "ui": "tsx src/ui.ts",
-    "skel:examples": "tsx acceptance/skel-examples.ts",
     "real:art": "tsx acceptance/real-art.ts",
     "setup": "tsx src/setup.ts",
     "docs:tools": "tsx scripts/tools-doc.ts",
@@ -39,12 +38,11 @@
     "installers": "tsx installer/build.ts"
   },
   "dependencies": {
-    "@esotericsoftware/spine-core": "4.3.13",
-    "@esotericsoftware/spine-player": "4.3.13",
     "@kninnug/constrainautor": "4.1.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "ag-psd": "34.1.0",
     "delaunator": "5.1.0",
+    "esbuild": "0.28.2",
     "playwright": "1.64.1",
     "pngjs": "7.0.0",
     "tsx": "4.23.15",

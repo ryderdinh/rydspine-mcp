@@ -52,12 +52,12 @@ it("slides bones along a path and fades a transform constraint with keys", async
 
 	const loaded = load(ws);
 	poseAt(loaded, "slide", 0);
-	const start = boneByName(loaded.skeleton, "seg1").appliedPose.worldX;
-	expect(boneByName(loaded.skeleton, "follower").appliedPose.worldX).toBeCloseTo(0, 3);
+	const start = boneByName(loaded.skeleton, "seg1").worldX;
+	expect(boneByName(loaded.skeleton, "follower").worldX).toBeCloseTo(0, 3);
 	poseAt(loaded, "slide", 1);
-	expect(boneByName(loaded.skeleton, "seg1").appliedPose.worldX).toBeGreaterThan(start + 100);
+	expect(boneByName(loaded.skeleton, "seg1").worldX).toBeGreaterThan(start + 100);
 	// mixX 0 at the end: the follower is back at its own setup x.
-	expect(boneByName(loaded.skeleton, "follower").appliedPose.worldX).toBeCloseTo(100, 3);
+	expect(boneByName(loaded.skeleton, "follower").worldX).toBeCloseTo(100, 3);
 
 	// Removing a constraint takes its timelines along, or the runtime would reject the skeleton.
 	await h.ok("constraint_remove", { project: "rope", name: "rope" });
@@ -77,7 +77,7 @@ it("keys slider time, IK bend and physics settings", async () => {
 	await h.ok("anim_constraint_keys", { project: "dial", animation: "show", constraint: "gauge", property: "time", keys: [{ time: 0, value: 0 }, { time: 1, value: 0.5 }] });
 	const loaded = load(Workspace.open("dial"));
 	poseAt(loaded, "show", 1);
-	expect(boneByName(loaded.skeleton, "needle").appliedPose.getWorldRotationX()).toBeCloseTo(-45, 1);
+	expect(boneByName(loaded.skeleton, "needle").worldRotationX).toBeCloseTo(-45, 1);
 
 	await h.ok("anim_constraint_keys", { project: "dial", animation: "show", constraint: "sway", property: "mass", keys: [{ time: 0, value: 2 }] });
 	await h.ok("anim_constraint_keys", { project: "dial", animation: "show", constraint: "", property: "reset", keys: [{ time: 0.5 }] });
@@ -114,7 +114,7 @@ it("imports frames as an image sequence and plays it", async () => {
 	const frame = (t: number) => {
 		poseAt(loaded, "burn", t);
 		const slot = loaded.skeleton.findSlot("fire")!;
-		return slot.appliedPose.sequenceIndex;
+		return slot.sequenceIndex;
 	};
 	expect([frame(0.05), frame(0.15), frame(0.25), frame(0.35), frame(1.1)]).toEqual([0, 1, 2, 0, 2]);
 	// The preview draws the frame the slot shows: green (frame 1) in the setup pose.

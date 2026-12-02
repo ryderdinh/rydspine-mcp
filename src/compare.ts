@@ -10,6 +10,7 @@ import {
 	readSkeleton,
 	Skeleton,
 	type SkeletonData,
+	type SkinData,
 	slotVertices,
 } from "./engine/index.js";
 
@@ -130,7 +131,9 @@ export function compareStructure(a: SkeletonData, b: SkeletonData): string[] {
 	names("bones", a.bones, b.bones);
 	names("slots", a.slots, b.slots);
 	names("constraints", a.constraints, b.constraints);
-	names("skins", a.skins, b.skins);
+	// Spine leaves an empty skin out of its export (a skeleton without attachments has no default skin).
+	const used = (skins: SkinData[]) => skins.filter((s) => s.attachments.size || s.bones.length || s.constraints.length);
+	names("skins", used(a.skins), used(b.skins));
 	names("animations", a.animations, b.animations);
 	names("events", a.events, b.events);
 	for (const skin of a.skins) {

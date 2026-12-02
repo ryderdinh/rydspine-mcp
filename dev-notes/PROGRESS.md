@@ -316,3 +316,12 @@ Esoteric (Nate) answered on the forum: see the settled decision above. rydspine 
 - Tests: `test/spine-open.test.ts` with a stand-in Spine script (import arguments, open call, `open: false`, missing Spine) and the open command per platform. 88/88 passing.
 - Live check on this Mac: `ticket-test` (an import of the ticket-flip export with a 30 px hop added at the end of `flip`) opened in Spine 4.3.26 through the tool.
 - Skill step 9, README (workflow row, `SPINE_CLI`, tool count), CHANGELOG, TOOLS.md and `docs/index.html` updated.
+
+### 2026-12-03 — Rydlands review, Agensi package
+
+- Checked `main` against the Rydlands business records: license work done (no Spine Runtimes, README notices), records out of date. The Founder set the goal: list on agensi.io.
+- Agensi lists agent skills (ZIP with one folder and `SKILL.md`), not MCP servers. New `scripts/agensi-pack.ts` (`npm run agensi:pack`) builds `rydspine-rigging` from the rigging skill and checks it against Agensi's published rules; `test/agensi.test.ts`. Listing draft and open points (price vs the MIT copy in the repo, payout in Vietnam, testing in two agents): `dev-notes/AGENSI.md`.
+- Skill: a closing "Report to the user" section (Agensi's checklist asks for a defined output format).
+- `spine:check` now finds Spine at its default install location (it skipped on this Mac without `SPINE_CLI`).
+- `AGENTS.md` committed; `CLAUDE.md` no longer mentions the removed `skel:examples`.
+- Checks: typecheck clean; 90/90 tests; stdio startup lists 50 tools; Spine Editor round trip 8/8 (Spine 4.3.26 on macOS).

@@ -35,7 +35,8 @@
     "setup": "tsx src/setup.ts",
     "docs:tools": "tsx scripts/tools-doc.ts",
     "showcase": "tsx scripts/showcase.ts",
-    "installers": "tsx installer/build.ts"
+    "installers": "tsx installer/build.ts",
+    "agensi:pack": "tsx scripts/agensi-pack.ts"
   },
   "dependencies": {
     "@kninnug/constrainautor": "4.1.0",

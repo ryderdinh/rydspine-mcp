@@ -338,3 +338,18 @@ Esoteric (Nate) answered on the forum: see the settled decision above. rydspine 
 - Gap: the skill did not cover `skin_create`, `skin_variant`, `skin_remove`. Added a short "Skins" section (before "Report to the user"), based on `src/skins.ts` and `src/server.ts`.
 - Real run through the MCP tools (in-process server via `test/helpers.ts`; the registered rydspine MCP connection failed in this session): project_create, image_import (60x80 part), mesh_generate (grid 3x3), skin_create `blue`, skin_variant with a 60x40 image (refused: proportions), skin_variant with 120x160 (linked mesh, `linkedmesh` in the export), skin_variant into `default` (refused), skin_create `blue2` with `copyFrom: blue`, preview with `skin: blue` (shows the blue shirt, saved as `...-setup@blue.png`), validate OK, skin_remove `blue2`, skin_remove `default` (refused), export (skins `default`: mesh, `blue`: linkedmesh). Finding: `copyFrom: "default"` yields an empty skin, which the section states.
 - Checks: `npm run agensi:pack` rebuilt (2 files, ZIP written); typecheck clean; 90/90 tests (20 files, `test/agensi.test.ts` included).
+
+### 2026-12-05 — tool gaps found while building benchmark rigs
+
+- Rigging eight benchmark characters (biped side and 3/4, quadruped, flyer, serpent, chibi, two props) through these tools and the Spine Editor turned up gaps in the public tools. To fix next:
+  - `preview` has no GIF output;
+  - a slot cannot take a second attachment;
+  - `bone_update` reparenting after `mesh_generate` corrupts the weights (workaround: create and parent bones before meshing);
+  - keys at frame 13 drift from float32 rounding;
+  - `anim_oscillate` accumulates down a chain and has no wavelength parameter;
+  - `mesh_generate` has no per-vertex weights and does not place vertices on the bend line;
+  - `export` has no premultiplied-alpha or bleed option;
+  - `anim_create` requires `loop`.
+- A locked macOS session makes the Spine Editor frame export crash (GLFW); keep the Mac unlocked for `editor: true` checks.
+- Free skill checked before the next premium phase: `main` at `d4acf59`, `test/agensi.test.ts` 2/2.
+- Next: fix the gaps above (with tests and skill updates), then the next premium phase.
